@@ -24,12 +24,12 @@ scrGrupper ──► scrGrupp ──► scrLista
 2. **Uppdatera data.** *Data* i vänstermenyn:
    - Ta bort och lägg till `glosor_gloslistor` igen, så att appen ser de nya kolumnerna.
    - Lägg till **SharePoint** → din webbplats → `glosor_grupper` och `glosor_gruppagare`.
-   - Lägg till `info_instanser` från den webbplats där den ligger.
+   - Lägg till `info_skolor` från den webbplats där den ligger.
    - Lägg till **Office 365-användare** (*Office 365 Users*). Den används för att söka upp kollegor.
    - `glosor_bocker`, `glosor_kapitel` och `glosor_glosor` ska finnas kvar.
 
    Kontrollera namnen i datapanelen. De ska vara exakt `glosor_grupper`, `glosor_gruppagare`, `glosor_gloslistor`, `glosor_glosor`, `glosor_bocker`,
-   `glosor_kapitel`, `info_instanser` och `Office365Users`. I din app hette glosorna tidigare `glosor_glosor_1`.
+   `glosor_kapitel`, `info_skolor` och `Office365Users`. I din app hette glosorna tidigare `glosor_glosor_1`.
    Ta bort den och lägg till `glosor_glosor` igen, så att den får rätt namn. Får något namn `_1` på slutet, säg till så ändrar jag.
 3. **Named formulas.** Markera **App** i trädvyn, välj egenskapen **Formulas** och ersätt allt med [`App.Formulas.txt`](../powerapps/App.Formulas.txt)
    (eller [`App.Formulas.sv.txt`](../powerapps/App.Formulas.sv.txt) med svensk syntax). Nytt är `MinEpost`.
@@ -37,7 +37,7 @@ scrGrupper ──► scrGrupp ──► scrLista
    I Studio: högerklicka i **trädvyn** → **Klistra in** → **Klistra in kod**.
 5. Ta bort den tomma skärmen och dra `scrGrupper` överst, så att appen startar där.
 6. Kontrollera att inga formler är röda (*App checker*, stetoskopet uppe till höger). Spara och publicera.
-7. Dela appen med lärarna. De behöver redigeringsrätt på SharePoint-webbplatsen och läsrätt på `info_instanser`.
+7. Dela appen med lärarna. De behöver redigeringsrätt på SharePoint-webbplatsen och läsrätt på `info_skolor`.
 
 ### Om skärmen inte går att klistra in
 

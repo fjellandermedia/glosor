@@ -538,10 +538,10 @@ def skarm_grupp_inst():
             etikett("txtGinSkolaEt", '"Skola"'),
             kombo(
                 "cmbSkola",
-                "Sort(info_instanser, Title)",
+                "Sort(info_skolor, Title)",
                 "ThisItem.Title",
                 "Välj skola",
-                DefaultSelectedItems=f"Filter(info_instanser, ID = If({NY}, {SENASTE_GRUPP}.SkolaID, varRedigeraGrupp.SkolaID))",
+                DefaultSelectedItems=f"Filter(info_skolor, ID = If({NY}, {SENASTE_GRUPP}.SkolaID, varRedigeraGrupp.SkolaID))",
             ),
             etikett("txtGinSprakEt", '"Språk"'),
             kombo(

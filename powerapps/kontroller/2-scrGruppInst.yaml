@@ -124,12 +124,12 @@
                   - cmbSkola:
                       Control: ModernCombobox@1.1.2
                       Properties:
-                        Items: =Sort(info_instanser, Title)
+                        Items: =Sort(info_skolor, Title)
                         ItemDisplayText: =ThisItem.Title
                         SelectMultiple: =false
                         InputTextPlaceholder: ="Välj skola"
                         Height: =40
-                        DefaultSelectedItems: =Filter(info_instanser, ID = If(IsBlank(varRedigeraGrupp), First(Sort(colMinaGrupper, ID, SortOrder.Descending)).SkolaID, varRedigeraGrupp.SkolaID))
+                        DefaultSelectedItems: =Filter(info_skolor, ID = If(IsBlank(varRedigeraGrupp), First(Sort(colMinaGrupper, ID, SortOrder.Descending)).SkolaID, varRedigeraGrupp.SkolaID))
                   - txtGinSprakEt:
                       Control: ModernText@1.0.0
                       Properties:

@@ -4,7 +4,7 @@ Allt material ligger i SharePoint-listor på **en** webbplats, till exempel spr�
 Lärarna behöver redigeringsrätt (medlem) på webbplatsen. Eleverna behöver ingen behörighet alls: de hämtar listorna via Power Automate-flödet.
 
 ```
-info_instanser (skolor, finns redan)
+info_skolor (skolor, finns redan)
       │ SkolaID
       ▼
 glosor_grupper ──< glosor_gruppagare        (vilka lärare som har gruppen)
@@ -54,7 +54,7 @@ Ett fält rymmer ungefär 60 000 tecken, alltså över 1 000 glosor per lista.
 4. **Indexera** de kolumner som står nedan: *Listinställningar → Indexerade kolumner → Skapa nytt index*, ett index per kolumn.
    Då fungerar filtren även när listorna växer förbi 5 000 rader.
 
-## Skolor: `info_instanser` (finns redan)
+## Skolor: `info_skolor` (finns redan)
 
 Appen använder `ID` och `Title` (skolans namn). Inget behöver ändras.
 Ligger listan på en annan webbplats än glosorna, behöver lärarna **läsrätt** där.
@@ -64,7 +64,7 @@ Ligger listan på en annan webbplats än glosorna, behöver lärarna **läsrätt
 | Kolumn | Typ | Obligatorisk | Kommentar |
 | --- | --- | --- | --- |
 | `Title` | (finns redan) | Ja | Gruppens namn, t.ex. *8B spanska* |
-| `SkolaID` | Tal, 0 decimaler | Ja | ID för skolan i `info_instanser` |
+| `SkolaID` | Tal, 0 decimaler | Ja | ID för skolan i `info_skolor` |
 | `SkolaNamn` | En textrad | Ja | Skolans namn. Appen fyller i det, så att flödet slipper slå upp skolan |
 | `Sprak` | En textrad | Ja | Språkkod: `es`, `de`, `fr`, `en`, `it`, `pt`, `la`, `fi` |
 | `Aktiv` | Ja/Nej | – | Standardvärde **Ja**. Arkiverade grupper (Nej) visas inte för eleverna |
