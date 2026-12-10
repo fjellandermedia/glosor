@@ -1,0 +1,199 @@
+- conGrp:
+    Control: GroupContainer@1.5.0
+    Variant: AutoLayout
+    Properties:
+      LayoutDirection: =LayoutDirection.Vertical
+      LayoutAlignItems: =LayoutAlignItems.Stretch
+      LayoutGap: =0
+      Fill: =Tema.Bakgrund
+      DropShadow: =DropShadow.None
+      X: =0
+      Y: =0
+      Width: =Parent.Width
+      Height: =Parent.Height
+    Children:
+      - conGrpHuvud:
+          Control: GroupContainer@1.5.0
+          Variant: AutoLayout
+          Properties:
+            LayoutDirection: =LayoutDirection.Horizontal
+            LayoutAlignItems: =LayoutAlignItems.Center
+            LayoutGap: =8
+            Fill: =Tema.Primar
+            DropShadow: =DropShadow.None
+            Height: =72
+            LayoutMinHeight: =72
+            LayoutMaxHeight: =100
+            PaddingLeft: =24
+            PaddingRight: =24
+          Children:
+            - txtGrpTitel:
+                Control: ModernText@1.0.0
+                Properties:
+                  Text: ="Glosor – lärarverktyg"
+                  Size: =34
+                  Color: =Tema.TextPaPrimar
+                  Height: =48
+                  FontWeight: =FontWeight.Bold
+                  FillPortions: =1
+                  AutoHeight: =true
+      - conGrpKropp:
+          Control: GroupContainer@1.5.0
+          Variant: AutoLayout
+          Properties:
+            LayoutDirection: =LayoutDirection.Vertical
+            LayoutAlignItems: =LayoutAlignItems.Stretch
+            LayoutGap: =16
+            Fill: =RGBA(0, 0, 0, 0)
+            DropShadow: =DropShadow.None
+            FillPortions: =1
+            PaddingTop: =24
+            PaddingBottom: =16
+            PaddingLeft: =32
+            PaddingRight: =32
+          Children:
+            - txtGrpHej:
+                Control: ModernText@1.0.0
+                Properties:
+                  Text: ="Hej " & User().FullName & "! Välj den grupp du vill arbeta med, eller skapa en ny."
+                  Size: =16
+                  Color: =Tema.Brodtext
+                  Height: =40
+            - conGrpVerktyg:
+                Control: GroupContainer@1.5.0
+                Variant: AutoLayout
+                Properties:
+                  LayoutDirection: =LayoutDirection.Horizontal
+                  LayoutAlignItems: =LayoutAlignItems.Center
+                  LayoutGap: =8
+                  Fill: =RGBA(0, 0, 0, 0)
+                  DropShadow: =DropShadow.None
+                  Height: =40
+                  LayoutMinHeight: =40
+                  LayoutMaxHeight: =40
+                Children:
+                  - chkVisaArkiverade:
+                      Control: ModernCheckbox@1.0.2
+                      Properties:
+                        Label: ="Visa arkiverade grupper"
+                        Height: =36
+                        FillPortions: =1
+                  - btnNyGrupp:
+                      Control: ModernButton@1.0.0
+                      Properties:
+                        Text: ="Ny grupp"
+                        OnSelect: |-
+                          =Set(varRedigeraGrupp, Blank());
+                          Navigate(scrGruppInst, ScreenTransition.None)
+                        Appearance: =ButtonAppearance.Primary
+                        BasePaletteColor: =Tema.Primar
+                        Height: =40
+                        Icon: ="Add"
+                        IconStyle: =IconStyle.Filled
+                        Width: =160
+            - conGrpLista:
+                Control: GroupContainer@1.5.0
+                Variant: AutoLayout
+                Properties:
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutGap: =8
+                  Fill: =Tema.Yta
+                  DropShadow: =DropShadow.None
+                  BorderColor: =Tema.Linje
+                  BorderThickness: =1
+                  RadiusTopLeft: =12
+                  RadiusTopRight: =12
+                  RadiusBottomLeft: =12
+                  RadiusBottomRight: =12
+                  PaddingTop: =16
+                  PaddingBottom: =16
+                  PaddingLeft: =16
+                  PaddingRight: =16
+                  LayoutOverflowY: =LayoutOverflow.Scroll
+                  FillPortions: =1
+                Children:
+                  - txtGrpMina:
+                      Control: ModernText@1.0.0
+                      Properties:
+                        Text: ="Mina grupper (" & CountRows(galGrupper.AllItems) & ")"
+                        Size: =14
+                        Color: =Tema.Brodtext
+                        Height: =30
+                        FontWeight: =FontWeight.Semibold
+                  - txtGrpTom:
+                      Control: ModernText@1.0.0
+                      Properties:
+                        Text: ="Du är inte med i någon grupp än. Skapa en ny grupp – eller be en kollega lägga till dig i sin grupp under Gruppinställningar."
+                        Size: =10
+                        Color: =Tema.TextDampad
+                        Height: =22
+                        AutoHeight: =true
+                        Visible: =CountRows(galGrupper.AllItems) = 0
+                  - galGrupper:
+                      Control: Gallery@2.15.0
+                      Variant: BrowseLayout_Vertical_TwoTextOneImageVariant_ver5.0
+                      Properties:
+                        Items: =Sort(Filter(colMinaGrupper, Aktiv || chkVisaArkiverade.Checked), Title)
+                        TemplateSize: =84
+                        TemplatePadding: =0
+                        FillPortions: =1
+                        LayoutMinHeight: =160
+                        Fill: =RGBA(0, 0, 0, 0)
+                        BorderThickness: =0
+                        ShowScrollbar: =true
+                        OnSelect: |-
+                          =Set(varGrupp, ThisItem);
+                          Navigate(scrGrupp, ScreenTransition.None)
+                      Children:
+                        - txtGNamn:
+                            Control: ModernText@1.0.0
+                            Properties:
+                              Text: =ThisItem.Title
+                              Size: =18
+                              Color: =If(ThisItem.Aktiv, Tema.Brodtext, Tema.TextDampad)
+                              Height: =32
+                              FontWeight: =FontWeight.Bold
+                              X: =16
+                              Y: =12
+                              Width: =Max(200, Parent.TemplateWidth - 200)
+                        - txtGMeta:
+                            Control: ModernText@1.0.0
+                            Properties:
+                              Text: =ThisItem.SkolaNamn & " · " & Coalesce(LookUp(Sprakval, Kod = ThisItem.Sprak).Namn, ThisItem.Sprak) & If(ThisItem.Aktiv, "", " · ARKIVERAD")
+                              Size: =13
+                              Color: =Tema.TextDampad
+                              Height: =24
+                              X: =16
+                              Y: =46
+                              Width: =Max(200, Parent.TemplateWidth - 200)
+                        - btnGOppna:
+                            Control: ModernButton@1.0.0
+                            Properties:
+                              Text: ="Öppna"
+                              OnSelect: =Select(Parent)
+                              Appearance: =ButtonAppearance.Primary
+                              BasePaletteColor: =Tema.Primar
+                              Height: =40
+                              Icon: ="ChevronRight"
+                              IconStyle: =IconStyle.Filled
+                              X: =Parent.TemplateWidth - 156
+                              Y: =22
+                              Width: =140
+                        - rectGLinje:
+                            Control: Rectangle@2.3.0
+                            Properties:
+                              X: =0
+                              Y: =Parent.TemplateHeight - 1
+                              Width: =Parent.TemplateWidth
+                              Height: =1
+                              Fill: =Tema.Linje
+            - txtGrpWebb:
+                Control: ModernText@1.0.0
+                Properties:
+                  Text: |-
+                    ="Elevernas övningssida: " & WebbAdress
+                  Size: =10
+                  Color: =Tema.TextDampad
+                  Height: =22
+                  AutoHeight: =true

@@ -92,14 +92,29 @@ function sidhuvud(...hoger) {
   );
 }
 
+// ---------- Adressraden ----------
+
+const startParams = new URLSearchParams(location.search);
+
+// Bygger en adress som behåller ?demo=1 i demoläget.
+function adress(q = {}) {
+  const p = new URLSearchParams(q);
+  if (api.demolage && startParams.has("demo")) p.set("demo", "1");
+  const s = p.toString();
+  return location.pathname + (s ? `?${s}` : "");
+}
+
 // ---------- Status för en lista (lokalt) ----------
 
-function listStatus(glosaIds) {
+const glosaIds = (l) => (l.glosor ?? []).map((g) => g.id);
+const antalOrd = (n) => `${n} ord`;
+
+function listStatus(ids) {
   const dag = M.idag();
   let nya = 0;
   let dags = 0;
   let nasta = null;
-  for (const id of glosaIds) {
+  for (const id of ids) {
     const s = lager.ordStat(id);
     if (M.arNytt(s)) nya++;
     else if (M.arDags(s, dag)) dags++;
@@ -117,11 +132,27 @@ function statusText(st) {
   return h("span", {}, "Inga ord i listan");
 }
 
+// Utfällbar lista med alla ord, så att eleven kan se att det är rätt lista.
+function ordlista(l) {
+  if (!l.glosor?.length) return null;
+  return h(
+    "details",
+    { class: "ordlista" },
+    h("summary", {}, `Visa orden (${l.glosor.length})`),
+    h(
+      "ul",
+      {},
+      l.glosor.map((g) => h("li", {}, malOrd(g), h("span", { class: "sv" }, ` – ${g.sv}`))),
+    ),
+  );
+}
+
 // ---------- Startsidan: mina listor ----------
 
 function visaStart() {
-  history.replaceState(null, "", location.pathname + (api.demolage && location.search.includes("demo") ? "?demo=1" : ""));
+  history.replaceState(null, "", adress());
   const listor = lager.minaListor();
+  const grupper = lager.minaGrupper();
   const valda = new Set();
   const ovaKnapp = h("button", { class: "knapp", disabled: true, onclick: () => visaForbered([...valda]) }, "Öva valda");
   const uppdatera = () => {
@@ -130,7 +161,7 @@ function visaStart() {
   };
 
   const kort = (l) => {
-    const st = listStatus(l.glosaIds);
+    const st = listStatus(glosaIds(l));
     const aktiv = l.status === "aktiv";
     const meny = h(
       "details",
@@ -143,6 +174,7 @@ function visaStart() {
         l.status === "aktiv" && h("button", { onclick: () => (lager.sattStatus(l.id, "pausad"), visaStart()) }, "Pausa listan"),
         l.status !== "arkiverad" &&
           h("button", { onclick: () => (lager.sattStatus(l.id, "arkiverad"), visaStart()) }, "Markera som avslutad (arkivera)"),
+        l.gruppId && h("button", { onclick: () => visaGrupp(l.gruppId) }, "Visa gruppens alla listor"),
         h(
           "button",
           {
@@ -172,7 +204,7 @@ function visaStart() {
         "div",
         { class: "lista-info" },
         h("h3", {}, l.titel),
-        h("div", { class: "meta" }, [l.larare, sprakNamn(l.sprak), `${l.glosaIds.length} ord`].filter(Boolean).join(" · ")),
+        h("div", { class: "meta" }, [l.gruppNamn, sprakNamn(l.sprak), antalOrd(glosaIds(l).length)].filter(Boolean).join(" · ")),
         h("div", { class: "status" }, aktiv ? statusText(st) : lager.STATUS[l.status]),
       ),
       h("div", { class: "lista-knappar" }, aktiv && h("button", { class: "knapp liten", onclick: () => visaForbered([l.id]) }, "Öva"), meny),
@@ -191,65 +223,124 @@ function visaStart() {
         "div",
         { class: "kort tom" },
         h("p", {}, "Du har inga gloslistor än."),
-        h("p", {}, "Öppna länken som din lärare har delat, eller leta upp listan här:"),
+        h("p", {}, "Öppna länken som din lärare har delat, eller leta upp din grupp här:"),
       ),
     aktiva.length > 0 && h("p", { class: "tips" }, "Bocka för flera listor för att träna alla glosor blandat."),
     aktiva.map(kort),
     aktiva.length > 0 && h("div", { class: "knapprad" }, ovaKnapp),
+    grupper.length > 0 && h("h2", {}, "Mina grupper"),
+    grupper.length > 0 &&
+      h(
+        "div",
+        { class: "rutnat" },
+        grupper.map((g) =>
+          h(
+            "button",
+            { class: "kort larare-knapp", onclick: () => visaGrupp(g.id) },
+            h("strong", {}, g.namn),
+            h("span", { class: "meta" }, [g.skola, sprakNamn(g.sprak)].filter(Boolean).join(" · ")),
+          ),
+        ),
+      ),
     h(
       "div",
       { class: "knapprad" },
-      h("button", { class: "knapp sekundar", onclick: visaHitta, "data-fokus": listor.length === 0 || null }, "Hitta gloslistor"),
+      h("button", { class: "knapp sekundar", onclick: visaSkolor, "data-fokus": listor.length === 0 || null }, "Hitta din grupp"),
     ),
     pausade.length > 0 && h("details", { class: "grupp" }, h("summary", {}, `Pausade listor (${pausade.length})`), pausade.map(kort)),
     arkiv.length > 0 && h("details", { class: "grupp" }, h("summary", {}, `Avslutade listor (${arkiv.length})`), arkiv.map(kort)),
   );
 }
 
-// ---------- Hitta listor ----------
+// ---------- Hitta grupp: skola -> grupp ----------
 
-let listCache = null;
+let grupperCache = null;
 
-async function hamtaAllaListor() {
-  if (!listCache) listCache = await api.hamtaListor();
-  return listCache;
-}
-
-async function visaHitta() {
-  laddar("Hämtar gloslistor…");
-  let listor;
+async function visaSkolor() {
+  laddar("Hämtar skolor…");
   try {
-    listor = await hamtaAllaListor();
+    grupperCache ??= await api.hamtaGrupper();
   } catch (e) {
     return felruta(e, visaStart);
   }
-  const larare = new Map();
-  for (const l of listor) larare.set(l.larare, (larare.get(l.larare) ?? 0) + 1);
-  const namn = [...larare.keys()].sort((a, b) => a.localeCompare(b, "sv"));
+  const grupper = grupperCache;
+  const skolor = new Map();
+  for (const g of grupper) {
+    const nyckel = g.skolaId || g.skola;
+    const s = skolor.get(nyckel) ?? { nyckel, namn: g.skola, antal: 0 };
+    s.antal++;
+    skolor.set(nyckel, s);
+  }
+  const lista = [...skolor.values()].sort((a, b) => a.namn.localeCompare(b.namn, "sv"));
   visa(
     sidhuvud(h("button", { class: "knapp sekundar liten", onclick: visaStart }, "← Mina listor")),
-    h("h1", {}, "Välj lärare"),
-    namn.length === 0 && h("p", {}, "Det finns inga gloslistor att visa."),
+    h("h1", {}, "Välj skola"),
+    lista.length === 0 && h("p", {}, "Det finns inga grupper att visa just nu."),
     h(
       "div",
       { class: "rutnat" },
-      namn.map((n) =>
+      lista.map((s) =>
         h(
           "button",
-          { class: "kort larare-knapp", onclick: () => visaLarare(n, listor) },
-          h("strong", {}, n),
-          h("span", { class: "meta" }, `${larare.get(n)} ${larare.get(n) === 1 ? "lista" : "listor"}`),
+          { class: "kort larare-knapp", onclick: () => visaSkola(s, grupper) },
+          h("strong", {}, s.namn),
+          h("span", { class: "meta" }, `${s.antal} ${s.antal === 1 ? "grupp" : "grupper"}`),
         ),
       ),
     ),
   );
 }
 
-function visaLarare(namn, allaListor) {
-  const listor = allaListor.filter((l) => l.larare === namn).sort((a, b) => a.titel.localeCompare(b.titel, "sv", { numeric: true }));
-  const valda = new Set();
-  const laggTill = h("button", { class: "knapp sekundar", disabled: true }, "Lägg till i mina listor");
-  const ova = h("button", { class: "knapp", disabled: true }, "Öva valda nu");
+function visaSkola(skola, allaGrupper) {
+  const grupper = allaGrupper
+    .filter((g) => (g.skolaId || g.skola) === skola.nyckel)
+    .sort((a, b) => a.namn.localeCompare(b.namn, "sv", { numeric: true }));
+  visa(
+    sidhuvud(h("button", { class: "knapp sekundar liten", onclick: visaSkolor }, "← Skolor")),
+    h("h1", {}, skola.namn),
+    h("p", { class: "tips" }, "Välj din grupp. Fråga din lärare om du inte vet vilken det är."),
+    h(
+      "div",
+      { class: "rutnat" },
+      grupper.map((g) =>
+        h(
+          "button",
+          { class: "kort larare-knapp", onclick: () => visaGrupp(g.id) },
+          h("strong", {}, g.namn),
+          h("span", { class: "meta" }, sprakNamn(g.sprak)),
+        ),
+      ),
+    ),
+  );
+}
+
+// ---------- Gruppsidan (fast länk: ?grupp=ID) ----------
+
+async function visaGrupp(id, { forval = [] } = {}) {
+  laddar("Hämtar gruppens gloslistor…");
+  let svar;
+  try {
+    svar = await api.hamtaGrupp(id);
+  } catch (e) {
+    return felruta(e, visaStart);
+  }
+  if (!svar) {
+    lager.glomGrupp(String(id));
+    return felruta(new Error("Gruppen finns inte längre. Fråga din lärare efter en ny länk."), visaStart);
+  }
+  const { grupp, listor } = svar;
+  history.replaceState(null, "", adress({ grupp: grupp.id }));
+  lager.sparaGrupp(grupp);
+  // Uppdatera innehållet i listor eleven redan har, om läraren ändrat dem.
+  for (const l of listor) if (lager.lista(l.id)) lager.sparaLista(l);
+
+  const nyast = (a, b) => Number(b.id) - Number(a.id);
+  const aktiva = listor.filter((l) => l.aktiv).sort(nyast);
+  const dolda = listor.filter((l) => !l.aktiv).sort(nyast);
+  const valda = new Set(forval.filter((fid) => listor.some((l) => l.id === fid)));
+
+  const laggTill = h("button", { class: "knapp sekundar" }, "Lägg till i mina listor");
+  const ova = h("button", { class: "knapp" });
   const uppdatera = () => {
     laggTill.disabled = ova.disabled = valda.size === 0;
     ova.textContent = valda.size > 1 ? `Öva valda tillsammans (${valda.size})` : "Öva vald lista nu";
@@ -259,73 +350,85 @@ function visaLarare(namn, allaListor) {
   };
   laggTill.onclick = () => (spara(), visaStart());
   ova.onclick = () => (spara(), visaForbered([...valda]));
+  uppdatera();
 
-  visa(
-    sidhuvud(h("button", { class: "knapp sekundar liten", onclick: visaHitta }, "← Lärare")),
-    h("h1", {}, namn),
-    h("p", { class: "tips" }, "Bocka för en eller flera listor."),
-    listor.map((l) =>
+  const kort = (l) => {
+    const rutaId = `lista-${l.id}`;
+    const sparad = lager.lista(l.id);
+    return h(
+      "div",
+      { class: `kort lista-kort ${l.aktiv ? "" : "inaktiv"}` },
+      h("input", {
+        type: "checkbox",
+        class: "valj",
+        id: rutaId,
+        checked: valda.has(l.id),
+        onchange: (e) => (e.target.checked ? valda.add(l.id) : valda.delete(l.id), uppdatera()),
+      }),
       h(
-        "label",
-        { class: "kort lista-kort valbar" },
-        h("input", {
-          type: "checkbox",
-          class: "valj",
-          onchange: (e) => (e.target.checked ? valda.add(l.id) : valda.delete(l.id), uppdatera()),
-        }),
+        "div",
+        { class: "lista-info" },
         h(
-          "div",
-          { class: "lista-info" },
+          "label",
+          { for: rutaId, class: "valbar-text" },
           h("h3", {}, l.titel),
           l.beskrivning && h("div", { class: "beskrivning" }, l.beskrivning),
-          h("div", { class: "meta" }, [sprakNamn(l.sprak), `${l.glosaIds.length} ord`].filter(Boolean).join(" · ")),
-          lager.lista(l.id) && h("div", { class: "status" }, "Finns redan i dina listor"),
+          h("div", { class: "meta" }, [sprakNamn(l.sprak), antalOrd(l.glosor.length)].filter(Boolean).join(" · ")),
+          sparad && h("div", { class: "status" }, "I dina listor · ", statusText(listStatus(glosaIds(l)))),
         ),
+        ordlista(l),
       ),
-    ),
-    h("div", { class: "knapprad" }, laggTill, ova),
+    );
+  };
+
+  visa(
+    sidhuvud(h("button", { class: "knapp sekundar liten", onclick: visaStart }, "← Mina listor")),
+    h("h1", {}, grupp.namn),
+    h("p", { class: "meta" }, [grupp.skola, sprakNamn(grupp.sprak)].filter(Boolean).join(" · ")),
+    !grupp.aktiv && h("p", { class: "tips" }, "Läraren har arkiverat gruppen, men du kan fortfarande öva på listorna."),
+    aktiva.length === 0 && h("div", { class: "kort tom" }, h("p", {}, "Det finns inga aktuella gloslistor i gruppen just nu.")),
+    aktiva.length > 0 && h("p", { class: "tips" }, "Bocka för en eller flera listor."),
+    aktiva.map(kort),
+    dolda.length > 0 &&
+      h(
+        "details",
+        { class: "grupp", open: dolda.some((l) => valda.has(l.id)) || null },
+        h("summary", {}, `Visa äldre och dolda listor (${dolda.length})`),
+        dolda.map(kort),
+      ),
+    listor.length > 0 && h("div", { class: "knapprad" }, laggTill, ova),
+    h("p", { class: "tips" }, "Tips: spara sidan som bokmärke. Länken leder alltid till gruppens listor."),
   );
 }
 
-// ---------- Direktlänk ----------
+// ---------- Direktlänk till listor (?lista=ID) ----------
 
 async function oppnaDirektlank(ids) {
   laddar("Hämtar gloslistan…");
   let listor;
   try {
-    listor = await hamtaAllaListor();
+    listor = await api.hamtaListor(ids);
   } catch (e) {
     return felruta(e, visaStart);
   }
-  const hittade = listor.filter((l) => ids.includes(l.id));
-  if (!hittade.length) {
-    return felruta(new Error("Gloslistan finns inte, eller så har läraren gjort den inaktiv."), visaStart);
-  }
-  for (const l of hittade) lager.sparaLista(l, { aktivera: true });
-  visaForbered(hittade.map((l) => l.id));
+  if (!listor.length) return felruta(new Error("Gloslistan finns inte längre. Fråga din lärare efter en ny länk."), visaStart);
+  for (const l of listor) lager.sparaLista(l, { aktivera: true });
+  visaForbered(listor.map((l) => l.id));
 }
 
 // ---------- Före passet ----------
 
 async function visaForbered(listIds) {
   laddar("Hämtar glosor…");
-  // Uppdatera listornas innehåll om läraren ändrat dem.
+  // Hämta listornas aktuella innehåll, om läraren ändrat dem. Går det inte används sparad version.
   try {
-    const fardiga = await hamtaAllaListor();
-    for (const l of fardiga) if (listIds.includes(l.id) && lager.lista(l.id)) lager.sparaLista(l);
+    for (const l of await api.hamtaListor(listIds)) if (lager.lista(l.id)) lager.sparaLista(l);
   } catch {
     // Använd sparad version av listan.
   }
   const listor = listIds.map(lager.lista).filter(Boolean);
-  const ids = [...new Set(listor.flatMap((l) => l.glosaIds))];
-  let glosor;
-  try {
-    glosor = await api.hamtaGlosor(ids);
-  } catch (e) {
-    return felruta(e, visaStart);
-  }
-  const reservSprak = listor[0]?.sprak ?? "";
-  for (const g of glosor) if (!g.sprak) g.sprak = listor.find((l) => l.glosaIds.includes(g.id))?.sprak ?? reservSprak;
+  const sedda = new Set();
+  const glosor = listor.flatMap((l) => l.glosor ?? []).filter((g) => !sedda.has(g.id) && sedda.add(g.id));
 
   const dag = M.idag();
   const nya = glosor.filter((g) => M.arNytt(lager.ordStat(g.id))).map((g) => g.id);
@@ -906,7 +1009,7 @@ function slut(P) {
   lager.markeraOvad(P.listIds);
 
   // Nästa repetitionsdatum för listorna som övades.
-  const allaIds = [...new Set(P.listIds.flatMap((lid) => lager.lista(lid)?.glosaIds ?? []))];
+  const allaIds = [...new Set(P.listIds.flatMap((lid) => glosaIds(lager.lista(lid) ?? {})))];
   const datum = allaIds
     .map((id) => lager.ordStat(id))
     .filter((s) => s && s.nasta)
@@ -935,7 +1038,8 @@ function slut(P) {
 
 // ---------- Start ----------
 
-const params = new URLSearchParams(location.search);
-const direkt = api.tolkaIds(params.get("lista") ?? params.get("listor") ?? "");
-if (direkt.length) oppnaDirektlank(direkt);
+const direktGrupp = startParams.get("grupp");
+const direkt = api.tolkaIds(startParams.get("lista") ?? startParams.get("listor") ?? "");
+if (direktGrupp) visaGrupp(direktGrupp);
+else if (direkt.length) oppnaDirektlank(direkt);
 else visaStart();

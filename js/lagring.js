@@ -1,14 +1,14 @@
 // All elevdata sparas lokalt i webbläsaren (localStorage).
-const NYCKEL = "glosor.v1";
+const NYCKEL = "glosor.v2";
 
 let data = las();
 
 function las() {
   try {
     const d = JSON.parse(localStorage.getItem(NYCKEL) || "{}");
-    return { ord: d.ord ?? {}, listor: d.listor ?? {} };
+    return { ord: d.ord ?? {}, listor: d.listor ?? {}, grupper: d.grupper ?? {} };
   } catch {
-    return { ord: {}, listor: {} };
+    return { ord: {}, listor: {}, grupper: {} };
   }
 }
 
@@ -18,6 +18,22 @@ function spara() {
   } catch {
     // Privat läge eller full lagring: träningen fungerar ändå, men sparas inte.
   }
+}
+
+// ---------- Grupper eleven har besökt ----------
+
+export function minaGrupper() {
+  return Object.values(data.grupper).sort((a, b) => b.besokt.localeCompare(a.besokt));
+}
+
+export function sparaGrupp(g) {
+  data.grupper[g.id] = { id: g.id, namn: g.namn, skola: g.skola, sprak: g.sprak, besokt: new Date().toISOString() };
+  spara();
+}
+
+export function glomGrupp(id) {
+  delete data.grupper[id];
+  spara();
 }
 
 // ---------- Listor ----------
@@ -33,7 +49,7 @@ export function lista(id) {
 }
 
 // Lägger till eller uppdaterar en lista. Status behålls om listan redan finns,
-// men en borttagen eller arkiverad lista som öppnas via länk blir aktiv igen.
+// men en arkiverad eller pausad lista som läggs till igen blir aktiv.
 export function sparaLista(info, { aktivera = false } = {}) {
   const fore = data.listor[info.id];
   data.listor[info.id] = {
@@ -41,9 +57,10 @@ export function sparaLista(info, { aktivera = false } = {}) {
     id: info.id,
     titel: info.titel,
     beskrivning: info.beskrivning,
-    larare: info.larare,
     sprak: info.sprak,
-    glosaIds: info.glosaIds,
+    gruppId: info.gruppId || fore?.gruppId || "",
+    gruppNamn: info.gruppNamn || fore?.gruppNamn || "",
+    glosor: info.glosor,
     status: aktivera || !fore ? "aktiv" : fore.status,
     tillagd: fore?.tillagd ?? new Date().toISOString(),
   };
@@ -84,6 +101,6 @@ export function sparaAllaOrd(stats) {
 }
 
 export function rensaAllt() {
-  data = { ord: {}, listor: {} };
+  data = { ord: {}, listor: {}, grupper: {} };
   spara();
 }

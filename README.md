@@ -6,8 +6,8 @@ Glosträning med matchning, skrivövningar, adaptiv repetition och spaced repeti
  Lärare                                                     Elever
  ┌──────────────────┐   ┌─────────────────────┐   ┌─────────────────────┐   ┌──────────────────────┐
  │ Power Apps       │──▶│ SharePoint-listor   │◀──│ Power Automate-flöde │◀──│ Webbsida (det här    │
- │ (lägger in och   │   │ glosor_bocker, …    │   │ "När en HTTP-begäran │   │ repot, GitHub Pages) │
- │ delar glosor)    │   │ glosor_gloslistor   │   │ tas emot" → JSON     │   │ statistik i webbläs. │
+ │ (grupper, listor │   │ glosor_grupper, …   │   │ "När en HTTP-begäran │   │ repot, GitHub Pages) │
+ │ och glosbank)    │   │ glosor_gloslistor   │   │ tas emot" → JSON     │   │ statistik i webbläs. │
  └──────────────────┘   └─────────────────────┘   └─────────────────────┘   └──────────────────────┘
 ```
 
@@ -24,10 +24,15 @@ Bygg i den ordningen. Webbsidan fungerar redan nu i **demoläge** med exempelglo
 
 ### Hitta listor
 
-- **Direktlänk** från läraren: `https://fjellandermedia.github.io/glosor/?lista=17`. Flera listor går också: `?listor=17,18,19`.
-- **Hitta gloslistor** → välj lärare → bocka för en eller flera listor.
+- **Gruppens länk** från läraren: `https://fjellandermedia.github.io/glosor/?grupp=4`. Länken är fast och visar gruppens
+  aktiva listor överst (nyaste först) och *Visa äldre och dolda listor* under. *Visa orden* fäller ut alla ord i en lista.
+- **Hitta din grupp** → välj skola → välj grupp. Det går inte att bläddra per lärare.
+- **Mina grupper**: grupper eleven har besökt, för snabb åtkomst.
 - **Mina gloslistor**: listor som eleven lagt till. Eleven kan bocka för flera och träna dem blandat.
-  Under ⋯ kan en lista pausas, markeras som avslutad (arkiveras) eller tas bort. Den kan aktiveras igen senare.
+  Under ⋯ kan en lista pausas, markeras som avslutad (arkiveras), tas bort eller öppnas i sin grupp.
+- Gamla länkar till en enskild lista (`?lista=17`) fungerar fortfarande.
+
+Elevens statistik sparas per glosa (språk + målord + svenska). Samma glosa i flera listor delar alltså statistik.
 
 ### Ett träningspass
 
@@ -81,7 +86,7 @@ css/style.css         utseende (ljust och mörkt läge)
 js/config.js          API-adress (tom = demoläge)
 js/app.js             skärmar och övningsflöde
 js/motor.js           rättning, ledtrådar, repetitionsalgoritm, spaced repetition (utan DOM)
-js/api.js             anrop till Power Automate
+js/api.js             anrop till Power Automate (grupper, grupp, listor)
 js/lagring.js         elevens data i localStorage
 js/demo.js            exempeldata i samma format som flödet svarar med
 tests/                tester för motor.js

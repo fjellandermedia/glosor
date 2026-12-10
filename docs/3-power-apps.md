@@ -1,96 +1,104 @@
 # 3. Lärarappen i Power Apps
 
-Appen är en arbetsyteapp (canvas app) med fyra skärmar. Den använder **moderna kontroller** och **containrar med automatisk layout**,
-så att den anpassar sig efter fönstrets storlek. Alla färger hämtas från den namngivna formeln `Tema` (se [Färgschema](#färgschema)).
+Appen är en arbetsyteapp (canvas app) med fyra skärmar, i samma stil som skärmarna ni själva justerat:
+blått sidhuvud med tillbakaknapp och stor rubrik, vita kort, moderna kontroller och containrar med automatisk layout.
+Alla färger hämtas från den namngivna formeln `Tema` (se [Färgschema](#färgschema)).
+
+```
+scrGrupper ──► scrGrupp ──► scrLista
+    │             │
+    └──► scrGruppInst ◄┘
+```
 
 | Skärm | Fil | Gör |
 | --- | --- | --- |
-| `scrStart` | [`1-scrStart.yaml`](../powerapps/1-scrStart.yaml) | Startsida med tre val |
-| `scrGlosor` | [`2-scrGlosor.yaml`](../powerapps/2-scrGlosor.yaml) | Lägga in glosor: en i taget eller inklistrade (tabb, `;` eller ` - ` mellan orden), byta plats på språken, färgmarkera genus, skapa böcker och kapitel, se och rätta glosor som redan finns i kapitlet |
-| `scrNyLista` | [`3-scrNyLista.yaml`](../powerapps/3-scrNyLista.yaml) | Skapa eller redigera en gloslista: välj bok och kapitel och bocka för glosor, ta med fristående glosor, slå ihop befintliga listor, spara och kopiera elevlänken |
-| `scrListor` | [`4-scrListor.yaml`](../powerapps/4-scrListor.yaml) | Mina (eller allas) gloslistor: kopiera länk, redigera, använd som mall, dölj för elever, ta bort |
+| `scrGrupper` | [`1-scrGrupper.yaml`](../powerapps/1-scrGrupper.yaml) | Startskärm: dina grupper, *Ny grupp*, visa arkiverade grupper |
+| `scrGruppInst` | [`2-scrGruppInst.yaml`](../powerapps/2-scrGruppInst.yaml) | Skapa grupp (namn, skola, språk) eller ändra den. Lägg till och ta bort lärare, eller lämna gruppen |
+| `scrGrupp` | [`3-scrGrupp.yaml`](../powerapps/3-scrGrupp.yaml) | Gruppens gloslistor: *Ny gloslista*, *Redigera*, *Kopiera…* (till samma eller annan grupp), *Dölj/Visa*, *Ta bort*. Kopiera elevlänken |
+| `scrLista` | [`4-scrLista.yaml`](../powerapps/4-scrLista.yaml) | Skapa eller redigera en lista. Valfri bok och kapitel. Bocka för glosor ur kapitlet och lägg till nya |
 
 ## Steg för steg
 
-1. **Skapa appen.** *make.powerapps.com → Skapa → Tom app → Tom arbetsyteapp*, format **Surfplatta**.
-   - *Inställningar → Uppdateringar*: slå på **Moderna kontroller och teman**.
-   - *Inställningar → Visning*: stäng av **Skala för att passa**. Då följer skärmarna fönstrets storlek och layouten blir responsiv.
-2. **Lägg till data.** *Data → Lägg till data → SharePoint →* din webbplats → bocka för `glosor_bocker`, `glosor_kapitel`, `glosor_glosor` och `glosor_gloslistor`.
-   Heter listorna något annat hos er, ändra `DATAKALLOR` överst i utskriftsdelen av [`tools/generera_powerapps.py`](../tools/generera_powerapps.py) och generera om filerna.
-   Gör detta **innan** du klistrar in skärmarna, annars blir formlerna röda.
-3. **Named formulas.** Markera **App** i trädvyn, välj egenskapen **Formulas** och klistra in hela [`App.Formulas.txt`](../powerapps/App.Formulas.txt).
-   Om Power Apps är på svenska, använd i stället [`App.Formulas.sv.txt`](../powerapps/App.Formulas.sv.txt) (semikolon mellan argument).
-   Ändra `WebbAdress` om elevsidan inte ligger på `https://fjellandermedia.github.io/glosor/`.
-4. **Klistra in skärmarna.** Öppna en YAML-fil på GitHub och klicka på kopieraknappen ("Copy raw file"). I Power Apps Studio:
-   högerklicka i **trädvyn** → **Klistra in** → **Klistra in kod** (*Paste code*). Gör så för alla fyra filerna, i ordning.
-5. **Ta bort** den tomma `Screen1` och dra `scrStart` överst, så att appen startar där.
+1. **Ta bort de gamla skärmarna** `scrStart`, `scrGlosor`, `scrNyLista` och `scrListor` (lägg först till en tom skärm, en app måste ha minst en).
+   Annars krockar kontrollnamnen, Studio döper om de nya kontrollerna (t.ex. `cmbBok_1`) och formlerna slutar fungera.
+2. **Uppdatera data.** *Data* i vänstermenyn:
+   - Ta bort och lägg till `glosor_gloslistor` igen, så att appen ser de nya kolumnerna.
+   - Lägg till **SharePoint** → din webbplats → `glosor_grupper` och `glosor_gruppagare`.
+   - Lägg till `info_instanser` från den webbplats där den ligger.
+   - Lägg till **Office 365-användare** (*Office 365 Users*). Den används för att söka upp kollegor.
+   - `glosor_bocker`, `glosor_kapitel` och `glosor_glosor` ska finnas kvar.
+
+   Kontrollera namnen i datapanelen. De ska vara exakt `glosor_grupper`, `glosor_gruppagare`, `glosor_gloslistor`, `glosor_glosor`, `glosor_bocker`,
+   `glosor_kapitel`, `info_instanser` och `Office365Users`. I din app hette glosorna tidigare `glosor_glosor_1`.
+   Ta bort den och lägg till `glosor_glosor` igen, så att den får rätt namn. Får något namn `_1` på slutet, säg till så ändrar jag.
+3. **Named formulas.** Markera **App** i trädvyn, välj egenskapen **Formulas** och ersätt allt med [`App.Formulas.txt`](../powerapps/App.Formulas.txt)
+   (eller [`App.Formulas.sv.txt`](../powerapps/App.Formulas.sv.txt) med svensk syntax). Nytt är `MinEpost`.
+4. **Klistra in skärmarna.** Öppna YAML-filerna på GitHub, en i taget, i ordning 1–4. Kopiera med *Copy raw file*.
+   I Studio: högerklicka i **trädvyn** → **Klistra in** → **Klistra in kod**.
+5. Ta bort den tomma skärmen och dra `scrGrupper` överst, så att appen startar där.
 6. Kontrollera att inga formler är röda (*App checker*, stetoskopet uppe till höger). Spara och publicera.
-7. Dela appen med lärarna och ge dem redigeringsrätt på SharePoint-webbplatsen.
+7. Dela appen med lärarna. De behöver redigeringsrätt på SharePoint-webbplatsen och läsrätt på `info_instanser`.
 
 ### Om skärmen inte går att klistra in
 
 Vissa versioner av Studio tar bara emot kontroller, inte hela skärmar. Gör då så här för varje skärm:
 
-1. Lägg till en tom skärm och döp om den till exakt namnet ovan, till exempel `scrGlosor`.
-2. Sätt skärmens **Fill** till `Tema.Bakgrund` och, för `scrNyLista` och `scrListor`, egenskapen **OnVisible**. Den står överst i skärmens YAML-fil.
+1. Lägg till en tom skärm och döp om den till exakt namnet ovan, till exempel `scrGrupp`.
+2. Sätt skärmens **Fill** till `Tema.Bakgrund` och egenskapen **OnVisible**. Den står överst i skärmens YAML-fil.
 3. Kopiera motsvarande fil i [`powerapps/kontroller/`](../powerapps/kontroller). Högerklicka på skärmen i trädvyn → **Klistra in kod**.
 
 ### Svenska eller engelska formler?
 
 YAML-koden använder engelsk formelsyntax (`,` mellan argument och `;` mellan formler). Studio översätter den när du klistrar in.
-Om Power Apps är på svenska skriver du formler för hand med `;` mellan argument och `;;` mellan formler.
-För `App.Formulas` finns en färdig svensk version: [`App.Formulas.sv.txt`](../powerapps/App.Formulas.sv.txt).
-Det enklaste är att tillfälligt byta Power Apps till engelska (kugghjulet → Språk) medan du bygger.
+
+## Så fungerar det för lärarna
+
+**Grupper (`scrGrupper`).** Här visas grupperna du är med i. Klicka på en grupp för att arbeta med den, eller på **Ny grupp**.
+
+**Ny grupp / Gruppinställningar (`scrGruppInst`).**
+
+- Ny grupp: namn (t.ex. *8B spanska*), skola och språk. Skola och språk är förvalda efter din senast skapade grupp.
+- Språket går inte att ändra efteråt, eftersom listorna och glosbanken hör till språket.
+- **Lärare i gruppen:** sök upp en kollega på namn eller e-post och klicka på *Lägg till*. Alla lärare i gruppen kan arbeta med gruppens listor.
+  Du kan ta bort andra lärare eller *Lämna gruppen* själv. Den sista läraren kan inte lämna.
+- **Aktiv:** avmarkera när gruppen är klar. Den försvinner då för eleverna och hamnar under *Visa arkiverade grupper*.
+
+**Gruppen (`scrGrupp`).**
+
+- **Kopiera elevlänk** ger gruppens fasta länk, till exempel `…/glosor/?grupp=4`. Den ändras aldrig. Lägg den i Classroom, Teams eller på lärplattformen.
+- Listorna visas med nyaste överst. *Dölj* flyttar en lista till *äldre och dolda listor* på webbsidan. Den syns fortfarande där, men längre ner.
+- **Kopiera…** gör en fristående kopia av listan i valfri grupp med samma språk, till exempel en parallellklass.
+  Kopierar du till samma grupp heter kopian *Kopia av …*.
+
+**Gloslistan (`scrLista`).**
+
+1. **Bok och kapitel (valfritt).** Boken är förvald efter gruppens senaste lista. Saknas boken eller kapitlet, skriv namnet och klicka på *Skapa bok* eller *Skapa kapitel*.
+   När ett kapitel är valt föreslås listans namn (*Bok – Kapitel*).
+2. **Glosor i kapitlet.** Alla glosor som lärare tidigare lagt in för kapitlet. Bocka för de du vill ha med, eller *Markera alla*.
+   Rättar du en glosa här ändras den för alla, men inte i listor som redan är sparade.
+3. **Nya glosor.** Skriv en i taget, eller klistra in många (en per rad, tabb, `;` eller ` - ` mellan orden) och klicka på *Lägg till raderna*.
+   Hamnade språken åt fel håll, klicka på **⇄ Byt plats på språken**. Det påverkar bara nya rader, inte glosor från kapitlet.
+4. **Glosor i listan** är listans egna kopior. Rätta direkt i rutorna. Genusknappen växlar *genus → mask. → fem. → neutr.*
+   Appen föreslår genus utifrån artikeln (el/la, le/la, der/die/das, il/la, o/a).
+5. **Spara.** Är listan kopplad till ett kapitel, sparas de nya glosorna också i kapitlets glosbank, så att kollegorna hittar dem.
+   Glosor som redan finns i kapitlet (samma målord och svenska) läggs inte till en gång till.
 
 ## Färgschema
 
-Överst i `App.Formulas` finns:
-
-```
-Tema = {
-    Primar: ColorValue("#2F5BD3"),      // knappar, sidhuvud, länkar
-    PrimarLjus: ColorValue("#E7EDFC"),  // tipsruta
-    Bakgrund: ColorValue("#F4F6FB"),    // skärmarnas bakgrund
-    Yta: ColorValue("#FFFFFF"),         // kort/paneler
-    ...
-    GenusF: ColorValue("#D32F2F"),      // femininum
-    GenusM: ColorValue("#1F5FD1"),      // maskulinum
-    GenusN: ColorValue("#168A3D")       // neutrum
-};
-```
-
-Ändra en färgkod där, så ändras färgen i hela appen. Knapparna får sin färg via `BasePaletteColor: =Tema.Primar`.
-Textrutor och kombinationsrutor följer appens tema (*Teman* i vänstermenyn). Välj gärna ett tema med ungefär samma blå som `Tema.Primar`.
+Överst i `App.Formulas` finns `Tema = { Primar: ColorValue("#2F5BD3"), … }`. Ändra en färgkod där, så ändras färgen i hela appen.
+Knapparna får sin färg via `BasePaletteColor: =Tema.Primar`. Textrutor och kombinationsrutor följer appens tema (*Teman* i vänstermenyn).
 
 ## Layout
 
 Varje skärm är en lodrät container som fyller skärmen: sidhuvud överst, sedan innehållet.
-Innehållet består av vita kort (containrar) som delar på bredden med *FillPortions* och har en minsta bredd (*LayoutMinWidth*).
-Raderna i gallerierna placeras i förhållande till galleriets bredd (`Parent.TemplateWidth`). Allt växer och krymper alltså med fönstret.
-
-## Så fungerar det för lärarna
-
-**Lägga in glosor (`scrGlosor`)**
-
-1. Välj bok och kapitel. Finns de inte, skriv namnet och klicka på *Skapa bok* eller *Skapa kapitel*.
-   För fristående glosor lämnar du boken tom och väljer språk.
-2. Klistra in en lista (t.ex. två kolumner från Word eller Excel, `house⇥hus`) och klicka på *Lägg till raderna*, eller skriv en glosa i taget.
-3. Kontrollera raderna. Rätta direkt i rutorna. Klicka på genusknappen för att växla färg: *genus → mask. → fem. → neutr.*
-   Appen föreslår genus utifrån artikeln (el/la, le/la, der/die/das, il/la, o/a).
-4. Hamnade språken åt fel håll? Klicka på **⇄ Byt plats på språken**.
-5. Klicka på **Spara N glosor**. Glosorna syns direkt i högerkolumnen, *Redan inlagda här*. Där kan alla lärare fylla på samma kapitel och rätta stavfel.
-
-**Skapa gloslista (`scrNyLista`)**
-
-1. Välj bok och kapitel och bocka för glosor (eller *Markera alla*). Byt kapitel eller bok och fortsätt bocka. Allt samlas i högerkolumnen.
-2. Vill du slå ihop listor, välj dem under *…eller slå ihop befintliga gloslistor* och klicka på *Lägg till glosorna*.
-3. Ge listan ett namn och klicka på **Spara gloslista**. Kopiera länken (`…/glosor/?lista=17`) och dela den med eleverna.
-
-**Gloslistor (`scrListor`)**: *Dölj* gör att eleverna inte längre ser listan. *Använd som mall* gör en ny lista med samma glosor.
+Innehållet består av vita kort som delar på bredden med *FillPortions* och har en minsta bredd (*LayoutMinWidth*).
+Raderna i gallerierna placeras i förhållande till galleriets bredd (`Parent.TemplateWidth`).
+Dialogrutan *Kopiera gloslistan* på `scrGrupp` ligger utanför huvudcontainern, ovanpå allt annat, och visas bara när `varKopiera` har ett värde.
 
 ## Bra att veta
 
-- Glosor och listor kopplas med ID-nummer. Gloslistan sparar `GlosaIDs = "12;15;19"`, så en glosa finns bara en gång även om den ingår i många listor.
-- Bara den som skapat en glosa kan ta bort den i appen. Alla kan rätta stavning och genus.
-- Om en glosa tas bort hoppar webbsidan bara över den i listorna där den ingick.
-- YAML-filerna genereras av [`tools/generera_powerapps.py`](../tools/generera_powerapps.py). Ändra där och kör `python3 tools/generera_powerapps.py` om du vill göra större ändringar.
+- Listans glosor sparas som JSON i kolumnen `Glosor` (se [SharePoint-listorna](1-sharepoint.md)). Appen skriver med `JSON()` och läser med `ParseJSON()`.
+- Grupperna hittas via `glosor_gruppagare`, där inloggningen (`User().Email`) sparas med små bokstäver.
+  Kollegor läggs till med sin inloggning (*UserPrincipalName*) från Office 365. Då matchar det alltid.
+- Bara den som lagt in en glosa i glosbanken kan ta bort den. Alla kan rätta stavning och genus.
+- YAML-filerna genereras av [`tools/generera_powerapps.py`](../tools/generera_powerapps.py). Ändra där och kör `python3 tools/generera_powerapps.py` för större ändringar.

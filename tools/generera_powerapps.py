@@ -9,7 +9,14 @@ Skriver:
   powerapps/App.Formulas.txt            named formulas, engelsk formelsyntax (, och ;)
   powerapps/App.Formulas.sv.txt         samma med svensk syntax (; och ;;)
 
-Appen använder moderna kontroller och containrar med automatisk layout.
+Flödet i appen:
+  scrGrupper   välj en av dina grupper eller skapa en ny
+  scrGruppInst namn, skola, språk och vilka lärare som delar gruppen
+  scrGrupp     gruppens gloslistor: ny, redigera, kopiera till annan grupp, dölj, ta bort
+  scrLista     skapa/redigera en lista. Valfri bok + kapitel visar kapitlets glosbank.
+
+Appen använder moderna kontroller och containrar med automatisk layout, i samma stil som
+skärmarna ni själva justerat (sidhuvud med tillbakaknapp och stor rubrik, vita kort).
 Alla färger kommer från den namngivna formeln Tema i App.Formulas.
 """
 import re
@@ -22,22 +29,12 @@ UT = ROT / "powerapps"
 CONTAINER = "GroupContainer@1.5.0"
 TEXT = "ModernText@1.0.0"
 KNAPP = "ModernButton@1.0.0"
-INMATNING = "ModernTextInput@1.1.2"
+INMATNING = "ModernTextInput@1.1.3"
 KOMBO = "ModernCombobox@1.1.2"
 KRYSS = "ModernCheckbox@1.0.2"
 GALLERI = "Gallery@2.15.0"
 GALLERI_VARIANT = "BrowseLayout_Vertical_TwoTextOneImageVariant_ver5.0"
 REKTANGEL = "Rectangle@2.3.0"
-
-# ---------- Namnen på SharePoint-listorna ----------
-# Formlerna nedan skrivs med de korta namnen till vänster. De byts ut mot namnen till höger
-# överallt utom inuti textsträngar ("...").
-DATAKALLOR = {
-    "Bocker": "glosor_bocker",
-    "Kapitel": "glosor_kapitel",
-    "Glosor": "glosor_glosor",
-    "Gloslistor": "glosor_gloslistor",
-}
 
 # ---------- Färgschemat ----------
 # Ändra här (och generera om), eller direkt i App.Formulas i appen.
@@ -91,11 +88,14 @@ def nasta_genus(x):
     return f'Switch({x}, "m", "f", "f", "n", "n", "", "m")'
 
 
-def genusforslag(ord_x, sprak_x):
+def genusforslag(ord_x):
     return (
-        f"Coalesce(LookUp(GenusArtiklar, Sprak = {sprak_x} && "
+        f"Coalesce(LookUp(GenusArtiklar, Sprak = varGrupp.Sprak && "
         f'Artikel = Lower(First(Split(Trim({ord_x}), " ")).Value), Genus), "")'
     )
+
+
+SPRAKNAMN = "Coalesce(LookUp(Sprakval, Kod = {x}).Namn, {x})"
 
 
 # ---------- Kontroller ----------
@@ -115,7 +115,7 @@ def behallare(namn, riktning, children, **p):
         "DropShadow": "DropShadow.None",
     }
     props.update(p)
-    return ctl(namn, CONTAINER, props, children, variant="AutoLayout")
+    return ctl(namn, CONTAINER, props, [c for c in children if c], variant="AutoLayout")
 
 
 def kort(namn, children, **p):
@@ -140,7 +140,9 @@ def kort(namn, children, **p):
 
 
 def rad(namn, children, hojd=40, **p):
-    return behallare(namn, "h", children, Height=hojd, **p)
+    props = dict(Height=hojd, LayoutMinHeight=hojd, LayoutMaxHeight=hojd)
+    props.update(p)
+    return behallare(namn, "h", children, **props)
 
 
 def text(namn, txt, hojd=28, storlek=12, fet=False, farg="Tema.Brodtext", **p):
@@ -155,11 +157,17 @@ def rubrik(namn, txt, **p):
     return text(namn, txt, hojd=30, storlek=14, fet=True, **p)
 
 
+def etikett(namn, txt, **p):
+    return text(namn, txt, hojd=22, storlek=11, fet=True, farg="Tema.TextDampad", **p)
+
+
 def hjalptext(namn, txt, **p):
-    return text(namn, txt, hojd=22, storlek=10, farg="Tema.TextDampad", **p)
+    props = dict(AutoHeight="true")
+    props.update(p)
+    return text(namn, txt, hojd=22, storlek=10, farg="Tema.TextDampad", **props)
 
 
-def knapp(namn, txt, onselect, sekundar=False, **p):
+def knapp(namn, txt, onselect, sekundar=False, ikon=None, **p):
     props = {
         "Text": txt,
         "OnSelect": onselect,
@@ -167,6 +175,9 @@ def knapp(namn, txt, onselect, sekundar=False, **p):
         "BasePaletteColor": "Tema.Primar",
         "Height": 40,
     }
+    if ikon:
+        props["Icon"] = f'"{ikon}"'
+        props["IconStyle"] = "IconStyle.Filled"
     props.update(p)
     return ctl(namn, KNAPP, props)
 
@@ -189,8 +200,8 @@ def kombo(namn, items, visa, platshallare="", flera=False, **p):
     return ctl(namn, KOMBO, props)
 
 
-def kryss(namn, etikett, **p):
-    props = {"Label": etikett, "Height": 36}
+def kryss(namn, etikett_, **p):
+    props = {"Label": etikett_, "Height": 36}
     props.update(p)
     return ctl(namn, KRYSS, props)
 
@@ -228,41 +239,82 @@ def pos(x, y, w, h):
     return {"X": x, "Y": y, "Width": w, "Height": h}
 
 
-def skarm(prefix, titel, innehall, hem=True):
-    """Hela skärmen: en container som fyller skärmen, med sidhuvud och innehåll."""
-    huvud = rad(
+def sidhuvud(prefix, titel, tillbaka=None):
+    """Blått sidhuvud. tillbaka = (knapptext, OnSelect) ger en tillbakaknapp ovanför rubriken."""
+    if not tillbaka:
+        return rad(
+            f"con{prefix}Huvud",
+            [
+                text(
+                    f"txt{prefix}Titel",
+                    titel,
+                    hojd=48,
+                    storlek=34,
+                    fet="FontWeight.Bold",
+                    farg="Tema.TextPaPrimar",
+                    FillPortions=1,
+                    AutoHeight="true",
+                ),
+            ],
+            hojd=72,
+            Fill="Tema.Primar",
+            LayoutAlignItems="LayoutAlignItems.Center",
+            PaddingLeft=24,
+            PaddingRight=24,
+            LayoutMaxHeight=100,
+        )
+    knapptext, onselect = tillbaka
+    return behallare(
         f"con{prefix}Huvud",
+        "v",
         [
+            ctl(
+                f"btn{prefix}Tillbaka",
+                KNAPP,
+                {
+                    "Text": knapptext,
+                    "OnSelect": onselect,
+                    "Align": "Align.Left",
+                    "Appearance": "ButtonAppearance.Transparent",
+                    "BasePaletteColor": "Tema.Primar",
+                    "Color": "Tema.TextPaPrimar",
+                    "Icon": '"ArrowLeft"',
+                    "IconStyle": "IconStyle.Filled",
+                    "Height": 25,
+                    "Width": 320,
+                },
+            ),
             text(
                 f"txt{prefix}Titel",
                 titel,
                 hojd=36,
-                storlek=20,
+                storlek=30,
                 fet="FontWeight.Bold",
                 farg="Tema.TextPaPrimar",
                 FillPortions=1,
-            ),
-            hem
-            and knapp(
-                f"btn{prefix}Hem",
-                '"Start"',
-                "Navigate(scrStart, ScreenTransition.None)",
-                sekundar=True,
-                Width=120,
+                AutoHeight="true",
+                PaddingLeft=12,
+                Wrap="false",
             ),
         ],
-        hojd=64,
         Fill="Tema.Primar",
-        LayoutAlignItems="LayoutAlignItems.Center",
-        PaddingLeft=24,
+        Height=72,
+        LayoutMaxHeight=100,
+        LayoutAlignItems="LayoutAlignItems.Start",
+        LayoutGap=0,
+        PaddingTop=10,
+        PaddingBottom=4,
+        PaddingLeft=10,
         PaddingRight=24,
-        LayoutGap=12,
     )
-    huvud["children"] = [c for c in huvud["children"] if c]
+
+
+def skarm(prefix, titel, innehall, tillbaka=None):
+    """Hela skärmen: en container som fyller skärmen, med sidhuvud och innehåll."""
     return behallare(
         f"con{prefix}",
         "v",
-        [huvud, innehall],
+        [sidhuvud(prefix, titel, tillbaka), innehall],
         X=0,
         Y=0,
         Width="Parent.Width",
@@ -285,204 +337,643 @@ def kropp(namn, children, riktning="h", **p):
     return behallare(namn, riktning, children, **props)
 
 
-# ---------- Skärm 1: Start ----------
+def genusknapp(namn, genus_x, onselect, **p):
+    props = dict(
+        Appearance=f"If(IsBlank({genus_x}), ButtonAppearance.Secondary, ButtonAppearance.Primary)",
+        BasePaletteColor=genusfarg(genus_x, "Tema.Primar"),
+        Height=30,
+        Width=78,
+    )
+    props.update(p)
+    return ctl(namn, KNAPP, dict(Text=genustext(genus_x), OnSelect=onselect, **props))
 
 
-def skarm_start():
-    val = [
-        (
-            "Glosor",
-            '"Lägg in glosor"',
-            '"Skriv in eller klistra in glosor till en bok och ett kapitel. Flera lärare kan fylla på samma kapitel."',
-            "Navigate(scrGlosor, ScreenTransition.None)",
+def kryssknapp(namn, onselect, **p):
+    props = dict(Appearance="ButtonAppearance.Subtle", BasePaletteColor="Tema.Primar", Height=30, Width=38, Text='"✕"')
+    props.update(p)
+    return ctl(namn, KNAPP, dict(OnSelect=onselect, **props))
+
+
+# =====================================================================
+# Skärm 1: scrGrupper – välj grupp
+# =====================================================================
+
+LADDA_MINA_GRUPPER = """ClearCollect(
+    colMinaGrupper,
+    Filter(
+        ForAll(
+            Filter(glosor_gruppagare, Title = MinEpost) As agare,
+            LookUp(glosor_grupper, ID = agare.GruppID)
         ),
-        (
-            "NyLista",
-            '"Skapa gloslista"',
-            '"Välj glosor ur böcker och kapitel, eller slå ihop befintliga listor, och dela listan med eleverna."',
-            'Set(varRedigeraLista, Blank());\nSet(varMallNamn, "");\nClear(colValda);\nNavigate(scrNyLista, ScreenTransition.None)',
-        ),
-        (
-            "Listor",
-            '"Gloslistor"',
-            '"Se dina och andras gloslistor, kopiera länkar till eleverna, redigera eller dölj listor."',
-            "Navigate(scrListor, ScreenTransition.None)",
-        ),
-    ]
-    korten = [
-        kort(
-            f"conStart{n}",
-            [
-                text(f"txtStart{n}Rubrik", titel, hojd=36, storlek=18, fet="FontWeight.Bold"),
-                text(f"txtStart{n}Text", beskr, farg="Tema.TextDampad", FillPortions=1),
-                knapp(f"btnStart{n}", '"Öppna"', onselect, Width=150, AlignInContainer="AlignInContainer.Start"),
-            ],
-            FillPortions=1,
-            LayoutMinWidth=220,
-            LayoutOverflowY="LayoutOverflow.Hide",
-        )
-        for n, titel, beskr, onselect in val
-    ]
-    innehall = kropp(
-        "conStartKropp",
+        !IsBlank(ID)
+    )
+)"""
+
+
+def skarm_grupper():
+    G = "ThisItem"
+    galleri_ = galleri(
+        "galGrupper",
+        "Sort(Filter(colMinaGrupper, Aktiv || chkVisaArkiverade.Checked), Title)",
+        84,
         [
-            text("txtStartHej", '"Hej " & User().FullName & "! Vad vill du göra?"', hojd=40, storlek=16),
-            rad("conStartKort", korten, hojd=240, LayoutGap=16),
-            hjalptext("txtStartWebb", '"Elevernas övningssida: " & WebbAdress'),
+            text(
+                "txtGNamn",
+                f"{G}.Title",
+                hojd=32,
+                storlek=18,
+                fet="FontWeight.Bold",
+                farg=f"If({G}.Aktiv, Tema.Brodtext, Tema.TextDampad)",
+                **pos(16, 12, "Max(200, Parent.TemplateWidth - 200)", 32),
+            ),
+            text(
+                "txtGMeta",
+                f'{G}.SkolaNamn & " · " & {SPRAKNAMN.format(x=G + ".Sprak")} & If({G}.Aktiv, "", " · ARKIVERAD")',
+                storlek=13,
+                farg="Tema.TextDampad",
+                **pos(16, 46, "Max(200, Parent.TemplateWidth - 200)", 24),
+            ),
+            knapp(
+                "btnGOppna",
+                '"Öppna"',
+                "Select(Parent)",
+                ikon="ChevronRight",
+                **pos("Parent.TemplateWidth - 156", 22, 140, 40),
+            ),
+            avdelare("rectGLinje"),
+        ],
+        OnSelect="Set(varGrupp, ThisItem);\nNavigate(scrGrupp, ScreenTransition.None)",
+    )
+    innehall = kropp(
+        "conGrpKropp",
+        [
+            text("txtGrpHej", '"Hej " & User().FullName & "! Välj den grupp du vill arbeta med, eller skapa en ny."', hojd=40, storlek=16),
+            rad(
+                "conGrpVerktyg",
+                [
+                    kryss("chkVisaArkiverade", '"Visa arkiverade grupper"', FillPortions=1),
+                    knapp(
+                        "btnNyGrupp",
+                        '"Ny grupp"',
+                        "Set(varRedigeraGrupp, Blank());\nNavigate(scrGruppInst, ScreenTransition.None)",
+                        ikon="Add",
+                        Width=160,
+                    ),
+                ],
+                LayoutAlignItems="LayoutAlignItems.Center",
+            ),
+            kort(
+                "conGrpLista",
+                [
+                    rubrik("txtGrpMina", '"Mina grupper (" & CountRows(galGrupper.AllItems) & ")"'),
+                    hjalptext(
+                        "txtGrpTom",
+                        '"Du är inte med i någon grupp än. Skapa en ny grupp – eller be en kollega lägga till dig i sin grupp under Gruppinställningar."',
+                        Visible="CountRows(galGrupper.AllItems) = 0",
+                    ),
+                    galleri_,
+                ],
+                FillPortions=1,
+            ),
+            hjalptext("txtGrpWebb", '"Elevernas övningssida: " & WebbAdress'),
         ],
         riktning="v",
-        PaddingTop=24,
         PaddingLeft=32,
         PaddingRight=32,
+        PaddingTop=24,
     )
-    return "scrStart", {"Fill": "Tema.Bakgrund"}, [skarm("Start", '"Glosor – lärarverktyg"', innehall, hem=False)]
+    return "scrGrupper", {"Fill": "Tema.Bakgrund", "OnVisible": LADDA_MINA_GRUPPER}, [
+        skarm("Grp", '"Glosor – lärarverktyg"', innehall)
+    ]
 
 
-# ---------- Skärm 2: Lägg in glosor ----------
+# =====================================================================
+# Skärm 2: scrGruppInst – skapa grupp / gruppinställningar
+# =====================================================================
 
-TIPS = (
-    '"Tips när du skriver glosor' + "\n\n"
-    "• Skriv grundform om inget annat ska tränas.\n"
-    "• Använd versal i början bara om ordet alltid skrivs så (der Hund).\n"
-    "• Skriv gärna artikel på substantiv: la casa, der Hund, das Haus – inte bara casa, Hund, Haus.\n"
-    "• Färgmarkera genus med knappen efter ordet: röd = femininum, blå = maskulinum, grön = neutrum. "
-    "Appen föreslår färg utifrån artikeln.\n"
-    "• Flera godkända svar: skriv / mellan (la casa / el hogar). Valfri del inom parentes: (se) llamar."
-    '"'
-)
+NY = "IsBlank(varRedigeraGrupp)"
+SENASTE_GRUPP = "First(Sort(colMinaGrupper, ID, SortOrder.Descending))"
 
-TOLKA = """With(
-    {
-        rader: Filter(
-            Split(Substitute(txtImport.Text, Char(13), ""), Char(10)),
-            !IsBlank(Trim(Value))
-        ),
-        start: Coalesce(Max(colImport, Nr), 0),
-        valtSprak: txtGlosSprak.Text
-    },
-    Collect(
-        colImport,
-        ForAll(
-            Sequence(CountRows(rader)) As n,
-            With(
-                { rad: Index(rader, n.Value).Value },
-                With(
-                    {
-                        delar: If(
-                            !IsBlank(Find(Char(9), rad)), Split(rad, Char(9)),
-                            !IsBlank(Find(";", rad)), Split(rad, ";"),
-                            !IsBlank(Find(" - ", rad)), Split(rad, " - "),
-                            !IsBlank(Find(" = ", rad)), Split(rad, " = "),
-                            Split(rad, Char(9))
-                        )
-                    },
-                    With(
-                        {
-                            mal: Trim(First(delar).Value),
-                            sv: If(CountRows(delar) > 1, Trim(Last(delar).Value), "")
-                        },
-                        {
-                            Nr: start + n.Value,
-                            Mal: mal,
-                            Svenska: sv,
-                            Genus: %GENUS%
-                        }
-                    )
-                )
-            )
-        )
-    )
-);
-Reset(txtImport)""".replace("%GENUS%", genusforslag("mal", "valtSprak"))
-
-LAGG_TILL_EN = """If(
-    !IsBlank(Trim(txtMal.Text)),
-    Collect(
-        colImport,
-        {
-            Nr: Coalesce(Max(colImport, Nr), 0) + 1,
-            Mal: Trim(txtMal.Text),
-            Svenska: Trim(txtSv.Text),
-            Genus: %GENUS%
-        }
-    );
-    Reset(txtMal);
-    Reset(txtSv);
-    SetFocus(txtMal)
-)""".replace("%GENUS%", genusforslag("txtMal.Text", "txtGlosSprak.Text"))
-
-BYT = """ClearCollect(colImportTmp, colImport);
-ClearCollect(
-    colImport,
-    ForAll(
-        colImportTmp As r,
-        {
-            Nr: r.Nr,
-            Mal: r.Svenska,
-            Svenska: r.Mal,
-            Genus: %GENUS%
-        }
-    )
-);
-Clear(colImportTmp)""".replace("%GENUS%", genusforslag("r.Svenska", "txtGlosSprak.Text"))
-
-SPARA_GLOSOR = """With(
-    {
-        bok: Coalesce(cmbBok.Selected.ID, 0),
-        kap: Coalesce(cmbKapitel.Selected.ID, 0),
-        valtSprak: txtGlosSprak.Text,
-        antal: CountRows(colImport)
-    },
-    Collect(
-        Glosor,
-        ForAll(
-            colImport As r,
+SPARA_GRUPP = """If(
+    IsBlank(varRedigeraGrupp),
+    Set(
+        varGrupp,
+        Patch(
+            glosor_grupper,
+            Defaults(glosor_grupper),
             {
-                Title: Trim(r.Mal),
-                Svenska: Trim(r.Svenska),
-                Genus: r.Genus,
-                Sprak: valtSprak,
-                BokID: bok,
-                KapitelID: kap,
-                SkapadAv: User().FullName,
-                SkapadAvEpost: User().Email
+                Title: Trim(txtGruppNamn.Text),
+                SkolaID: cmbSkola.Selected.ID,
+                SkolaNamn: cmbSkola.Selected.Title,
+                Sprak: cmbGruppSprak.Selected.Kod,
+                Aktiv: chkGruppAktiv.Checked
             }
         )
     );
     If(
-        IsEmpty(Errors(Glosor)),
-        Notify(antal & " glosor sparades.", NotificationType.Success);
-        Clear(colImport),
-        Notify("Något gick fel: " & First(Errors(Glosor)).Message, NotificationType.Error)
+        IsBlank(varGrupp.ID),
+        Notify("Gruppen kunde inte sparas: " & First(Errors(glosor_grupper)).Message, NotificationType.Error),
+        Patch(glosor_gruppagare, Defaults(glosor_gruppagare), { Title: MinEpost, GruppID: varGrupp.ID, Namn: User().FullName });
+        Collect(colMinaGrupper, varGrupp);
+        Notify("Gruppen är skapad. Nu kan du lägga in gloslistor.", NotificationType.Success);
+        Navigate(scrGrupp, ScreenTransition.None)
+    ),
+    With(
+        {
+            sparad: Patch(
+                glosor_grupper,
+                LookUp(glosor_grupper, ID = varRedigeraGrupp.ID),
+                {
+                    Title: Trim(txtGruppNamn.Text),
+                    SkolaID: cmbSkola.Selected.ID,
+                    SkolaNamn: cmbSkola.Selected.Title,
+                    Aktiv: chkGruppAktiv.Checked
+                }
+            )
+        },
+        If(
+            IsBlank(sparad.ID),
+            Notify("Något gick fel: " & First(Errors(glosor_grupper)).Message, NotificationType.Error),
+            Set(varGrupp, sparad);
+            Set(varRedigeraGrupp, sparad);
+            RemoveIf(colMinaGrupper, ID = sparad.ID);
+            Collect(colMinaGrupper, sparad);
+            Notify("Ändringarna är sparade.", NotificationType.Success)
+        )
     )
 )"""
 
+TA_BORT_AGARE = """With(
+    { jag: ThisItem.Title = MinEpost },
+    Remove(glosor_gruppagare, ThisItem);
+    If(
+        jag,
+        RemoveIf(colMinaGrupper, ID = varRedigeraGrupp.ID);
+        Notify("Du har lämnat gruppen.", NotificationType.Success);
+        Navigate(scrGrupper, ScreenTransition.None)
+    )
+)"""
+
+LAGG_TILL_AGARE = """Patch(
+    glosor_gruppagare,
+    Defaults(glosor_gruppagare),
+    { Title: Lower(ThisItem.UserPrincipalName), GruppID: varRedigeraGrupp.ID, Namn: ThisItem.DisplayName }
+);
+Notify(ThisItem.DisplayName & " kan nu arbeta med gruppen.", NotificationType.Success)"""
+
+FINNS_REDAN = "!IsBlank(LookUp(galAgare.AllItems, Title = Lower(ThisItem.UserPrincipalName)))"
+
+
+def skarm_grupp_inst():
+    uppgifter = kort(
+        "conGinUppgifter",
+        [
+            rubrik("txtGinRubrik", '"Gruppen"'),
+            etikett("txtGinNamnEt", '"Namn"'),
+            inmatning(
+                "txtGruppNamn",
+                "t.ex. 8B spanska",
+                varde=f'If({NY}, "", varRedigeraGrupp.Title)',
+            ),
+            etikett("txtGinSkolaEt", '"Skola"'),
+            kombo(
+                "cmbSkola",
+                "Sort(info_instanser, Title)",
+                "ThisItem.Title",
+                "Välj skola",
+                DefaultSelectedItems=f"Filter(info_instanser, ID = If({NY}, {SENASTE_GRUPP}.SkolaID, varRedigeraGrupp.SkolaID))",
+            ),
+            etikett("txtGinSprakEt", '"Språk"'),
+            kombo(
+                "cmbGruppSprak",
+                "Sprakval",
+                "ThisItem.Namn",
+                "Välj språk",
+                DefaultSelectedItems=f"Filter(Sprakval, Kod = If({NY}, {SENASTE_GRUPP}.Sprak, varRedigeraGrupp.Sprak))",
+                DisplayMode=f"If({NY}, DisplayMode.Edit, DisplayMode.Disabled)",
+            ),
+            hjalptext(
+                "txtGinSprakInfo",
+                '"Språket kan inte ändras när gruppen är skapad. Gloslistorna och glosbanken hör till språket."',
+                Visible=f"!{NY}",
+            ),
+            kryss(
+                "chkGruppAktiv",
+                '"Aktiv – gruppen syns för eleverna på webbsidan"',
+                Default=f"If({NY}, true, varRedigeraGrupp.Aktiv)",
+            ),
+            hjalptext(
+                "txtGinAktivInfo",
+                '"Avmarkera när gruppen är klar (t.ex. vid läsårsslut). Den döljs då för eleverna och hamnar under Arkiverade grupper i appen."',
+            ),
+            knapp(
+                "btnSparaGrupp",
+                f'If({NY}, "Skapa gruppen", "Spara ändringar")',
+                SPARA_GRUPP,
+                Height=48,
+                DisplayMode=(
+                    "If(!IsBlank(Trim(txtGruppNamn.Text)) && !IsBlank(cmbSkola.Selected.ID) && "
+                    "!IsBlank(cmbGruppSprak.Selected.Kod), DisplayMode.Edit, DisplayMode.Disabled)"
+                ),
+            ),
+            hjalptext(
+                "txtGinNyInfo",
+                '"När gruppen är skapad kan du lägga till kollegor som ska dela den med dig."',
+                Visible=NY,
+            ),
+        ],
+        FillPortions=1,
+        LayoutMinWidth=340,
+    )
+
+    agare = galleri(
+        "galAgare",
+        "Sort(Filter(glosor_gruppagare, GruppID = varRedigeraGrupp.ID), Namn)",
+        56,
+        [
+            text("txtAgNamn", "Coalesce(ThisItem.Namn, ThisItem.Title)", fet=True, **pos(12, 6, "Parent.TemplateWidth - 170", 24)),
+            text(
+                "txtAgEpost",
+                "ThisItem.Title",
+                storlek=10,
+                farg="Tema.TextDampad",
+                **pos(12, 30, "Parent.TemplateWidth - 170", 20),
+            ),
+            knapp(
+                "btnAgTaBort",
+                'If(ThisItem.Title = MinEpost, "Lämna gruppen", "Ta bort")',
+                TA_BORT_AGARE,
+                sekundar=True,
+                Visible="CountRows(galAgare.AllItems) > 1",
+                **pos("Parent.TemplateWidth - 150", 10, 140, 36),
+            ),
+            avdelare("rectAgLinje"),
+        ],
+        LayoutMinHeight=120,
+    )
+    sok = galleri(
+        "galSokLarare",
+        "If(Len(varSokLarare) >= 2, Office365Users.SearchUserV2({ searchTerm: varSokLarare, top: 10 }).value)",
+        56,
+        [
+            text("txtSokNamn", "ThisItem.DisplayName", fet=True, **pos(12, 6, "Parent.TemplateWidth - 170", 24)),
+            text(
+                "txtSokEpost",
+                'ThisItem.Mail & If(IsBlank(ThisItem.Department), "", " · " & ThisItem.Department)',
+                storlek=10,
+                farg="Tema.TextDampad",
+                **pos(12, 30, "Parent.TemplateWidth - 170", 20),
+            ),
+            knapp(
+                "btnSokLaggTill",
+                f'If({FINNS_REDAN}, "Redan med", "Lägg till")',
+                LAGG_TILL_AGARE,
+                ikon="PersonAdd",
+                DisplayMode=f"If({FINNS_REDAN}, DisplayMode.Disabled, DisplayMode.Edit)",
+                **pos("Parent.TemplateWidth - 150", 10, 140, 36),
+            ),
+            avdelare("rectSokLinje"),
+        ],
+        LayoutMinHeight=120,
+    )
+    larare = kort(
+        "conGinLarare",
+        [
+            rubrik("txtGinLarare", '"Lärare i gruppen"'),
+            hjalptext(
+                "txtGinLarareInfo",
+                '"Alla lärare i gruppen ser gruppen i appen och kan skapa, ändra, kopiera och ta bort gruppens gloslistor."',
+            ),
+            agare,
+            rubrik("txtGinLaggTill", '"Lägg till en kollega"'),
+            rad(
+                "conGinSok",
+                [
+                    inmatning("txtSokLarare", "Sök på namn eller e-post", FillPortions=1),
+                    knapp(
+                        "btnSokLarare",
+                        '"Sök"',
+                        "Set(varSokLarare, Trim(txtSokLarare.Text))",
+                        sekundar=True,
+                        ikon="Search",
+                        Width=110,
+                    ),
+                ],
+            ),
+            sok,
+        ],
+        FillPortions=1,
+        LayoutMinWidth=340,
+        Visible=f"!{NY}",
+    )
+    innehall = kropp("conGinKropp", [uppgifter, larare])
+    tillbaka = (
+        f'If({NY}, "Tillbaka till mina grupper", "Tillbaka till " & varRedigeraGrupp.Title)',
+        f"If({NY}, Navigate(scrGrupper, ScreenTransition.None), Navigate(scrGrupp, ScreenTransition.None))",
+    )
+    onvisible = (
+        'Set(varSokLarare, "");\n'
+        "Reset(txtGruppNamn);\nReset(cmbSkola);\nReset(cmbGruppSprak);\nReset(chkGruppAktiv);\nReset(txtSokLarare)"
+    )
+    return "scrGruppInst", {"Fill": "Tema.Bakgrund", "OnVisible": onvisible}, [
+        skarm("Gin", f'If({NY}, "Ny grupp", "Gruppinställningar")', innehall, tillbaka)
+    ]
+
+
+# =====================================================================
+# Skärm 3: scrGrupp – gruppens gloslistor
+# =====================================================================
+
+ANTAL_GLOSOR = "IfError(CountRows(Table(ParseJSON(ThisItem.Glosor))), 0)"
+BOK_KAPITEL = (
+    'If(ThisItem.BokID > 0, " · " & LookUp(glosor_bocker, ID = ThisItem.BokID).Title & '
+    'If(ThisItem.KapitelID > 0, ", " & LookUp(glosor_kapitel, ID = ThisItem.KapitelID).Title, ""), "")'
+)
+
+KOPIERA = """With(
+    { till: cmbKopieraTill.Selected },
+    If(
+        IsBlank(till.ID),
+        Notify("Välj en grupp att kopiera till.", NotificationType.Warning),
+        With(
+            {
+                kopia: Patch(
+                    glosor_gloslistor,
+                    Defaults(glosor_gloslistor),
+                    {
+                        Title: If(till.ID = varGrupp.ID, "Kopia av " & varKopiera.Title, varKopiera.Title),
+                        Beskrivning: varKopiera.Beskrivning,
+                        GruppID: till.ID,
+                        Sprak: varKopiera.Sprak,
+                        BokID: varKopiera.BokID,
+                        KapitelID: varKopiera.KapitelID,
+                        Glosor: varKopiera.Glosor,
+                        Aktiv: varKopiera.Aktiv,
+                        LarareNamn: User().FullName,
+                        LarareEpost: MinEpost
+                    }
+                )
+            },
+            If(
+                IsBlank(kopia.ID),
+                Notify("Något gick fel: " & First(Errors(glosor_gloslistor)).Message, NotificationType.Error),
+                Notify("Listan är kopierad till " & till.Title & ".", NotificationType.Success);
+                Set(varKopiera, Blank())
+            )
+        )
+    )
+)"""
+
+TA_BORT_LISTA = """If(
+    varTaBortID = ThisItem.ID,
+    Remove(glosor_gloslistor, ThisItem);
+    Set(varTaBortID, 0),
+    Set(varTaBortID, ThisItem.ID)
+)"""
+
+ELEVLANK = 'WebbAdress & "?grupp=" & varGrupp.ID'
+
+
+def skarm_grupp():
+    T = "Max(200, Parent.TemplateWidth - 500)"
+    listor = galleri(
+        "galListor",
+        "Sort(Filter(glosor_gloslistor, GruppID = varGrupp.ID), ID, SortOrder.Descending)",
+        92,
+        [
+            text(
+                "txtLTitel",
+                "ThisItem.Title",
+                hojd=30,
+                storlek=16,
+                fet="FontWeight.Bold",
+                farg="If(ThisItem.Aktiv, Tema.Brodtext, Tema.TextDampad)",
+                **pos(16, 14, T, 30),
+            ),
+            text(
+                "txtLMeta",
+                f'{ANTAL_GLOSOR} & " glosor" & {BOK_KAPITEL} & " · " & Text(ThisItem.Created, "yyyy-mm-dd") & " " & ThisItem.LarareNamn'
+                ' & If(ThisItem.Aktiv, "", " · DOLD för eleverna") & If(IsBlank(ThisItem.Beskrivning), "", " · " & ThisItem.Beskrivning)',
+                storlek=12,
+                farg="Tema.TextDampad",
+                **pos(16, 48, T, 28),
+            ),
+            knapp(
+                "btnLRedigera",
+                '"Redigera"',
+                "Set(varLista, ThisItem);\nNavigate(scrLista, ScreenTransition.None)",
+                sekundar=True,
+                **pos("Parent.TemplateWidth - 486", 26, 105, 40),
+            ),
+            knapp(
+                "btnLKopiera",
+                '"Kopiera…"',
+                "Set(varKopiera, ThisItem);\nReset(cmbKopieraTill)",
+                sekundar=True,
+                **pos("Parent.TemplateWidth - 371", 26, 115, 40),
+            ),
+            knapp(
+                "btnLAktiv",
+                'If(ThisItem.Aktiv, "Dölj", "Visa")',
+                "Patch(glosor_gloslistor, ThisItem, { Aktiv: !ThisItem.Aktiv })",
+                sekundar=True,
+                **pos("Parent.TemplateWidth - 246", 26, 90, 40),
+            ),
+            ctl(
+                "btnLTaBort",
+                KNAPP,
+                dict(
+                    Text='If(varTaBortID = ThisItem.ID, "Bekräfta!", "Ta bort")',
+                    OnSelect=TA_BORT_LISTA,
+                    Appearance="If(varTaBortID = ThisItem.ID, ButtonAppearance.Primary, ButtonAppearance.Secondary)",
+                    BasePaletteColor="Tema.Fel",
+                    **pos("Parent.TemplateWidth - 146", 26, 130, 40),
+                ),
+            ),
+            avdelare("rectLLinje"),
+        ],
+    )
+    innehall = kropp(
+        "conGrKropp",
+        [
+            rad(
+                "conGrVerktyg",
+                [
+                    text(
+                        "txtGrInfo",
+                        f'varGrupp.SkolaNamn & " · " & {SPRAKNAMN.format(x="varGrupp.Sprak")}'
+                        ' & If(varGrupp.Aktiv, "", " · ARKIVERAD – syns inte för eleverna")',
+                        hojd=40,
+                        storlek=14,
+                        FillPortions=1,
+                    ),
+                    knapp(
+                        "btnGrLank",
+                        '"Kopiera elevlänk"',
+                        f'Copy({ELEVLANK});\nNotify("Länken är kopierad. Dela den med eleverna.", NotificationType.Success)',
+                        sekundar=True,
+                        ikon="Link",
+                        Width=180,
+                    ),
+                    knapp(
+                        "btnGrInst",
+                        '"Gruppinställningar"',
+                        "Set(varRedigeraGrupp, varGrupp);\nNavigate(scrGruppInst, ScreenTransition.None)",
+                        sekundar=True,
+                        ikon="Settings",
+                        Width=200,
+                    ),
+                    knapp(
+                        "btnGrNyLista",
+                        '"Ny gloslista"',
+                        "Set(varLista, Blank());\nNavigate(scrLista, ScreenTransition.None)",
+                        ikon="Add",
+                        Width=170,
+                    ),
+                ],
+                LayoutAlignItems="LayoutAlignItems.Center",
+            ),
+            hjalptext(
+                "txtGrLank",
+                f'"Elevlänk: " & {ELEVLANK} & " – där ser eleverna gruppens aktiva listor överst och kan välja att visa de dolda."',
+            ),
+            kort(
+                "conGrListor",
+                [
+                    rubrik("txtGrListor", '"Gloslistor (" & CountRows(galListor.AllItems) & ")"'),
+                    hjalptext(
+                        "txtGrTom",
+                        '"Gruppen har inga gloslistor än. Klicka på Ny gloslista."',
+                        Visible="CountRows(galListor.AllItems) = 0",
+                    ),
+                    listor,
+                ],
+                FillPortions=1,
+            ),
+        ],
+        riktning="v",
+    )
+
+    dialog = behallare(
+        "conKopiera",
+        "v",
+        [
+            kort(
+                "conKopieraKort",
+                [
+                    rubrik("txtKopieraRubrik", '"Kopiera gloslistan"'),
+                    text(
+                        "txtKopieraInfo",
+                        '"”" & varKopiera.Title & "” kopieras med alla glosor. Kopian är fristående – ändrar du i den ena listan påverkas inte den andra."',
+                        AutoHeight="true",
+                    ),
+                    etikett("txtKopieraTillEt", '"Till grupp"'),
+                    kombo(
+                        "cmbKopieraTill",
+                        "Sort(Filter(colMinaGrupper, Sprak = varGrupp.Sprak), Title)",
+                        'ThisItem.Title & " (" & ThisItem.SkolaNamn & ")"',
+                        "Välj grupp",
+                        DefaultSelectedItems="Filter(colMinaGrupper, ID = varGrupp.ID)",
+                    ),
+                    hjalptext(
+                        "txtKopieraTillInfo",
+                        '"Du kan kopiera till alla grupper du är med i som har samma språk. Väljer du samma grupp får kopian namnet ”Kopia av …”."',
+                    ),
+                    rad(
+                        "conKopieraKnappar",
+                        [
+                            knapp("btnKopieraOk", '"Kopiera"', KOPIERA, ikon="Copy", FillPortions=1),
+                            knapp("btnKopieraAvbryt", '"Avbryt"', "Set(varKopiera, Blank())", sekundar=True, FillPortions=1),
+                        ],
+                    ),
+                ],
+                Width=480,
+                Height=380,
+                FillPortions=0,
+                LayoutOverflowY="LayoutOverflow.Hide",
+            ),
+        ],
+        X=0,
+        Y=0,
+        Width="Parent.Width",
+        Height="Parent.Height",
+        Fill="RGBA(0, 0, 0, 0.45)",
+        LayoutAlignItems="LayoutAlignItems.Center",
+        LayoutJustifyContent="LayoutJustifyContent.Center",
+        Visible="!IsBlank(varKopiera)",
+    )
+    onvisible = "Set(varTaBortID, 0);\nSet(varKopiera, Blank())"
+    return "scrGrupp", {"Fill": "Tema.Bakgrund", "OnVisible": onvisible}, [
+        skarm("Gr", "varGrupp.Title", innehall, ('"Byt grupp"', "Navigate(scrGrupper, ScreenTransition.None)")),
+        dialog,
+    ]
+
+
+# =====================================================================
+# Skärm 4: scrLista – skapa / redigera gloslista
+# =====================================================================
+
+LADDA_LISTA = """Set(varSenasteLista, First(Sort(Filter(glosor_gloslistor, GruppID = varGrupp.ID), ID, SortOrder.Descending)));
+Set(varBokID, If(IsBlank(varLista), Coalesce(varSenasteLista.BokID, 0), varLista.BokID));
+Set(varKapitelID, If(IsBlank(varLista), 0, varLista.KapitelID));
+Set(varForslagNamn, "");
+With(
+    { t: Table(ParseJSON(If(IsBlank(varLista.Glosor), "[]", varLista.Glosor))) },
+    ClearCollect(
+        colLista,
+        ForAll(
+            Sequence(CountRows(t)) As n,
+            With(
+                { g: Index(t, n.Value).Value },
+                {
+                    Nr: n.Value,
+                    Mal: Text(g.m),
+                    Svenska: Text(g.s),
+                    Genus: Coalesce(Text(g.g), ""),
+                    BankID: Coalesce(Value(g.b), 0)
+                }
+            )
+        )
+    )
+);
+Reset(cmbBok);
+Reset(cmbKapitel);
+Reset(txtListNamn);
+Reset(txtListBeskr);
+Reset(chkListAktiv);
+Reset(txtNyMal);
+Reset(txtNySv);
+Reset(txtKlistra)"""
+
+NY_LISTA = "IsBlank(varLista)"
+KAPITEL = "cmbKapitel.Selected.ID"
+UTAN_BOK = "IsBlank(cmbBok.Selected.ID)"
+KRAVER_BOK = f"If({UTAN_BOK}, DisplayMode.Disabled, DisplayMode.Edit)"
+NASTA_NR = "Coalesce(Max(colLista, Nr), 0) + 1"
+
 SKAPA_BOK = """If(
-    !IsBlank(Trim(txtNyBok.Text)) && !IsBlank(cmbNyBokSprak.Selected.Kod),
-    Set(
-        varBokID,
-        Patch(Bocker, Defaults(Bocker), { Title: Trim(txtNyBok.Text), Sprak: cmbNyBokSprak.Selected.Kod }).ID
-    );
+    !IsBlank(Trim(txtNyBok.Text)),
+    Set(varBokID, Patch(glosor_bocker, Defaults(glosor_bocker), { Title: Trim(txtNyBok.Text), Sprak: varGrupp.Sprak }).ID);
     Set(varKapitelID, 0);
     Reset(txtNyBok);
-    Reset(cmbNyBokSprak);
     Reset(cmbBok);
     Reset(cmbKapitel),
-    Notify("Skriv bokens namn och välj språk.", NotificationType.Warning)
+    Notify("Skriv bokens namn först.", NotificationType.Warning)
 )"""
 
 SKAPA_KAPITEL = """If(
     !IsBlank(Trim(txtNyttKapitel.Text)) && !IsBlank(cmbBok.Selected.ID),
+    Set(varBokID, cmbBok.Selected.ID);
     Set(
         varKapitelID,
         Patch(
-            Kapitel,
-            Defaults(Kapitel),
+            glosor_kapitel,
+            Defaults(glosor_kapitel),
             {
                 Title: Trim(txtNyttKapitel.Text),
                 BokID: cmbBok.Selected.ID,
                 Ordning: Coalesce(
-                    First(Sort(Filter(Kapitel, BokID = cmbBok.Selected.ID), Ordning, SortOrder.Descending)).Ordning,
+                    First(Sort(Filter(glosor_kapitel, BokID = cmbBok.Selected.ID), Ordning, SortOrder.Descending)).Ordning,
                     0
                 ) + 1
             }
@@ -493,602 +984,459 @@ SKAPA_KAPITEL = """If(
     Notify("Välj bok och skriv kapitlets namn.", NotificationType.Warning)
 )"""
 
-BEFINTLIGA = """If(
-    !IsBlank(cmbKapitel.Selected.ID),
-    Filter(Glosor, KapitelID = cmbKapitel.Selected.ID),
-    IsBlank(cmbBok.Selected.ID) && !IsBlank(cmbSprak.Selected.Kod),
-    Filter(Glosor, BokID = 0, Sprak = cmbSprak.Selected.Kod),
-    Filter(Glosor, ID = -1)
+FORESLA_NAMN = """If(
+    IsBlank(Trim(txtListNamn.Text)) && !IsBlank(cmbKapitel.Selected.ID),
+    Set(varForslagNamn, cmbBok.Selected.Title & " – " & cmbKapitel.Selected.Title);
+    Reset(txtListNamn)
 )"""
 
-UTAN_BOK = "IsBlank(cmbBok.Selected.ID)"
-KRAVER_BOK = f"If({UTAN_BOK}, DisplayMode.Disabled, DisplayMode.Edit)"
+BANK = f"If(!IsBlank({KAPITEL}), Filter(glosor_glosor, KapitelID = {KAPITEL}), Filter(glosor_glosor, ID = -1))"
 
-
-def genusknapp(namn, genus_x, onselect, **p):
-    return knapp(
-        namn,
-        genustext(genus_x),
-        onselect,
-        Appearance=f"If(IsBlank({genus_x}), ButtonAppearance.Secondary, ButtonAppearance.Primary)",
-        BasePaletteColor=genusfarg(genus_x, "Tema.Primar"),
-        **p,
-    )
-
-
-def taBortKnapp(namn, onselect, **p):
-    return knapp(namn, '"✕"', onselect, Appearance="ButtonAppearance.Subtle", **p)
-
-
-def skarm_glosor():
-    w = "Parent.TemplateWidth"
-    bred = f"({w} - 140) / 2"
-    imp_rad = [
-        inmatning(
-            "txtRadMal",
-            varde="ThisItem.Mal",
-            Color=genusfarg("ThisItem.Genus"),
-            OnChange="Patch(colImport, LookUp(colImport, Nr = ThisItem.Nr), { Mal: Self.Text })",
-            **pos(4, 4, bred, 40),
-        ),
-        inmatning(
-            "txtRadSv",
-            varde="ThisItem.Svenska",
-            OnChange="Patch(colImport, LookUp(colImport, Nr = ThisItem.Nr), { Svenska: Self.Text })",
-            **pos(f"8 + {bred}", 4, bred, 40),
-        ),
-        genusknapp(
-            "btnRadGenus",
-            "ThisItem.Genus",
-            f"Patch(colImport, LookUp(colImport, Nr = ThisItem.Nr), {{ Genus: {nasta_genus('ThisItem.Genus')} }})",
-            **pos(f"{w} - 124", 6, 78, 36),
-        ),
-        taBortKnapp(
-            "btnRadTaBort",
-            "Remove(colImport, LookUp(colImport, Nr = ThisItem.Nr))",
-            **pos(f"{w} - 42", 6, 38, 36),
-        ),
-        avdelare("rectRadLinje"),
-    ]
-    bef_rad = [
-        inmatning(
-            "txtBefMal",
-            varde="ThisItem.Title",
-            Color=genusfarg("ThisItem.Genus"),
-            OnChange="Patch(Glosor, ThisItem, { Title: Trim(Self.Text) })",
-            **pos(4, 4, bred, 40),
-        ),
-        inmatning(
-            "txtBefSv",
-            varde="ThisItem.Svenska",
-            OnChange="Patch(Glosor, ThisItem, { Svenska: Trim(Self.Text) })",
-            **pos(f"8 + {bred}", 4, bred, 40),
-        ),
-        genusknapp(
-            "btnBefGenus",
-            "ThisItem.Genus",
-            f"Patch(Glosor, ThisItem, {{ Genus: {nasta_genus('ThisItem.Genus')} }})",
-            **pos(f"{w} - 124", 6, 78, 36),
-        ),
-        taBortKnapp(
-            "btnBefTaBort",
-            "Remove(Glosor, ThisItem)",
-            Visible="ThisItem.SkapadAvEpost = User().Email",
-            **pos(f"{w} - 42", 6, 38, 36),
-        ),
-        avdelare("rectBefLinje"),
-    ]
-
-    vanster = kort(
-        "conGlosVal",
-        [
-            # Dold text som håller språkkoden för glosorna som läggs in.
-            text(
-                "txtGlosSprak",
-                f"If({UTAN_BOK}, cmbSprak.Selected.Kod, cmbBok.Selected.Sprak)",
-                Visible="false",
-            ),
-            rubrik("txtBok", '"1. Bok"'),
-            kombo(
-                "cmbBok",
-                "Sort(Bocker, Title)",
-                "ThisItem.Title",
-                "Välj bok – tomt = fristående glosor",
-                DefaultSelectedItems="Filter(Bocker, ID = varBokID)",
-                OnChange="Set(varKapitelID, 0);\nReset(cmbKapitel)",
-            ),
-            rad(
-                "conNyBok",
-                [
-                    inmatning("txtNyBok", "Ny bok…", FillPortions=2),
-                    kombo("cmbNyBokSprak", "Sprakval", "ThisItem.Namn", "Språk", FillPortions=1, LayoutMinWidth=110),
-                    knapp("btnNyBok", '"Skapa bok"', SKAPA_BOK, sekundar=True, Width=110),
-                ],
-            ),
-            hjalptext(
-                "txtBokSprak",
-                '"Språk: " & Coalesce(LookUp(Sprakval, Kod = cmbBok.Selected.Sprak).Namn, cmbBok.Selected.Sprak)',
-                Visible=f"!{UTAN_BOK}",
-            ),
-            rubrik("txtKapitel", '"2. Kapitel"'),
-            kombo(
-                "cmbKapitel",
-                "Sort(Filter(Kapitel, BokID = Coalesce(cmbBok.Selected.ID, -1)), Ordning)",
-                "ThisItem.Title",
-                "Välj kapitel",
-                DefaultSelectedItems="Filter(Kapitel, ID = varKapitelID)",
-                DisplayMode=KRAVER_BOK,
-            ),
-            rad(
-                "conNyttKapitel",
-                [
-                    inmatning("txtNyttKapitel", "Nytt kapitel…", FillPortions=1, DisplayMode=KRAVER_BOK),
-                    knapp(
-                        "btnNyttKapitel",
-                        '"Skapa kapitel"',
-                        SKAPA_KAPITEL,
-                        sekundar=True,
-                        Width=130,
-                        DisplayMode=KRAVER_BOK,
-                    ),
-                ],
-            ),
-            rubrik("txtSprak", '"Språk för fristående glosor"', Visible=UTAN_BOK),
-            kombo("cmbSprak", "Sprakval", "ThisItem.Namn", "Välj språk", Visible=UTAN_BOK),
-            behallare(
-                "conTips",
-                "v",
-                [text("txtTips", TIPS, storlek=11, FillPortions=1)],
-                Height=300,
-                Fill="Tema.PrimarLjus",
-                PaddingTop=12,
-                PaddingBottom=12,
-                PaddingLeft=14,
-                PaddingRight=14,
-                RadiusTopLeft=8,
-                RadiusTopRight=8,
-                RadiusBottomLeft=8,
-                RadiusBottomRight=8,
-            ),
-        ],
-        FillPortions=3,
-        LayoutMinWidth=300,
-    )
-
-    mitten = kort(
-        "conGlosImport",
-        [
-            rubrik("txtImportRubrik", '"3. Klistra in glosor – en per rad, tabb mellan orden"'),
-            inmatning(
-                "txtImport",
-                "house ⇥ hus (tabb, ; eller - mellan orden)",
-                Type="TextInputType.Multiline",
-                Height=100,
-            ),
-            rad(
-                "conImportKnappar",
-                [
-                    knapp("btnTolka", '"Lägg till raderna ↓"', TOLKA, FillPortions=1),
-                    knapp("btnByt", '"⇄ Byt plats på språken"', BYT, sekundar=True, FillPortions=1),
-                ],
-            ),
-            rad(
-                "conEnGlosa",
-                [
-                    inmatning("txtMal", "Målspråk, t.ex. la casa", FillPortions=1),
-                    inmatning("txtSv", "Svenska, t.ex. huset", FillPortions=1),
-                    knapp("btnLaggTill", '"+ Lägg till"', LAGG_TILL_EN, Width=110),
-                ],
-            ),
-            rad(
-                "conImportRubriker",
-                [
-                    hjalptext("txtImpRubMal", '"Målspråk"', FillPortions=1),
-                    hjalptext("txtImpRubSv", '"Svenska"', FillPortions=1),
-                    hjalptext("txtImpRubGenus", '"Genus"', Width=120),
-                ],
-                hojd=22,
-            ),
-            galleri("galImport", "colImport", 48, imp_rad),
-            text(
-                "txtImportVarning",
-                'If(CountRows(Filter(colImport, IsBlank(Trim(Svenska)) || IsBlank(Trim(Mal)))) > 0, "Någon rad saknar ord.", '
-                'IsBlank(txtGlosSprak.Text), "Välj bok eller språk först.", '
-                f'!{UTAN_BOK} && IsBlank(cmbKapitel.Selected.ID), "Välj kapitel först.", "")',
-                hojd=22,
-                storlek=10,
-                farg="Tema.Fel",
-            ),
-            knapp(
-                "btnSparaGlosor",
-                '"Spara " & CountRows(colImport) & " glosor"',
-                SPARA_GLOSOR,
-                Height=48,
-                DisplayMode="If(CountRows(colImport) > 0 && IsBlank(txtImportVarning.Text), DisplayMode.Edit, DisplayMode.Disabled)",
-            ),
-        ],
-        FillPortions=4,
-        LayoutMinWidth=380,
-    )
-
-    hoger = kort(
-        "conGlosBefintliga",
-        [
-            rubrik("txtBefintliga", '"Redan inlagda här (" & CountRows(galBefintliga.AllItems) & ")"'),
-            hjalptext("txtBefintligaInfo", '"Alla lärare kan fylla på samma kapitel. Ändringar sparas direkt."'),
-            galleri("galBefintliga", BEFINTLIGA, 48, bef_rad),
-        ],
-        FillPortions=3,
-        LayoutMinWidth=320,
-    )
-
-    innehall = kropp("conGlosKropp", [vanster, mitten, hoger])
-    return "scrGlosor", {"Fill": "Tema.Bakgrund"}, [skarm("Glos", '"Lägg in glosor"', innehall)]
-
-
-# ---------- Skärm 3: Skapa / redigera gloslista ----------
-
-
-def vald_post(x):
-    return f"{{ ID: {x}.ID, Title: {x}.Title, Svenska: {x}.Svenska, Genus: {x}.Genus, Sprak: {x}.Sprak }}"
-
-
-KALLA = """If(
-    chkFristaende.Value,
-    Filter(Glosor, BokID = 0, Sprak = cmbLSprak.Selected.Kod),
-    Filter(Glosor, KapitelID = Coalesce(cmbLKapitel.Selected.ID, -1))
-)"""
-
-LAGG_TILL_LISTOR = """ForAll(
-    cmbListor.SelectedItems As lista,
-    ForAll(
-        Split(lista.GlosaIDs, ";") As idText,
-        If(
-            !IsBlank(Trim(idText.Value)) && IsBlank(LookUp(colValda, ID = Value(idText.Value))),
+MARKERA_ALLA = """With(
+    {
+        start: Coalesce(Max(colLista, Nr), 0),
+        nya: Filter(galBank.AllItems, !(ID in colLista.BankID))
+    },
+    Collect(
+        colLista,
+        ForAll(
+            Sequence(CountRows(nya)) As n,
             With(
-                { g: LookUp(Glosor, ID = Value(idText.Value)) },
-                If(!IsBlank(g.ID), Collect(colValda, %POST%))
+                { g: Index(nya, n.Value) },
+                { Nr: start + n.Value, Mal: g.Title, Svenska: g.Svenska, Genus: Coalesce(g.Genus, ""), BankID: g.ID }
+            )
+        )
+    )
+)"""
+
+BANK_IN = f"""If(
+    !(ThisItem.ID in colLista.BankID),
+    Collect(colLista, {{ Nr: {NASTA_NR}, Mal: ThisItem.Title, Svenska: ThisItem.Svenska, Genus: Coalesce(ThisItem.Genus, ""), BankID: ThisItem.ID }})
+)"""
+
+LAGG_TILL_EN = f"""If(
+    !IsBlank(Trim(txtNyMal.Text)),
+    Collect(
+        colLista,
+        {{
+            Nr: {NASTA_NR},
+            Mal: Trim(txtNyMal.Text),
+            Svenska: Trim(txtNySv.Text),
+            Genus: {genusforslag("txtNyMal.Text")},
+            BankID: 0
+        }}
+    );
+    Reset(txtNyMal);
+    Reset(txtNySv)
+)"""
+
+TOLKA = f"""With(
+    {{
+        rader: Filter(
+            Split(Substitute(txtKlistra.Text, Char(13), ""), Char(10)),
+            !IsBlank(Trim(Value))
+        ),
+        start: Coalesce(Max(colLista, Nr), 0)
+    }},
+    Collect(
+        colLista,
+        ForAll(
+            Sequence(CountRows(rader)) As n,
+            With(
+                {{ rad: Index(rader, n.Value).Value }},
+                With(
+                    {{
+                        delar: If(
+                            !IsBlank(Find(Char(9), rad)), Split(rad, Char(9)),
+                            !IsBlank(Find(";", rad)), Split(rad, ";"),
+                            !IsBlank(Find(" - ", rad)), Split(rad, " - "),
+                            !IsBlank(Find(" = ", rad)), Split(rad, " = "),
+                            Split(rad, Char(9))
+                        )
+                    }},
+                    With(
+                        {{
+                            mal: Trim(First(delar).Value),
+                            sv: If(CountRows(delar) > 1, Trim(Last(delar).Value), "")
+                        }},
+                        {{
+                            Nr: start + n.Value,
+                            Mal: mal,
+                            Svenska: sv,
+                            Genus: {genusforslag("mal")},
+                            BankID: 0
+                        }}
+                    )
+                )
             )
         )
     )
 );
-Reset(cmbListor)""".replace("%POST%", vald_post("g"))
+Reset(txtKlistra)"""
 
-SPARA_LISTA = """If(
-    IsBlank(varRedigeraLista),
-    Set(
-        varSparadLista,
-        Patch(
-            Gloslistor,
-            Defaults(Gloslistor),
-            {
-                Title: Trim(txtListNamn.Text),
-                Beskrivning: txtListBeskr.Text,
-                Sprak: First(colValda).Sprak,
-                LarareNamn: User().FullName,
-                LarareEpost: User().Email,
-                GlosaIDs: Concat(colValda, Text(ID), ";"),
-                Aktiv: true
-            }
-        )
-    ),
-    Set(
-        varSparadLista,
-        Patch(
-            Gloslistor,
-            LookUp(Gloslistor, ID = varRedigeraLista.ID),
-            {
-                Title: Trim(txtListNamn.Text),
-                Beskrivning: txtListBeskr.Text,
-                Sprak: First(colValda).Sprak,
-                GlosaIDs: Concat(colValda, Text(ID), ";")
-            }
-        )
+BYT = f"""ClearCollect(colListaTmp, Filter(colLista, BankID = 0));
+ForAll(
+    colListaTmp As r,
+    Patch(
+        colLista,
+        LookUp(colLista, Nr = r.Nr),
+        {{ Mal: r.Svenska, Svenska: r.Mal, Genus: {genusforslag("r.Svenska")} }}
     )
 );
-If(
-    IsEmpty(Errors(Gloslistor)),
-    Set(varRedigeraLista, varSparadLista);
-    Notify("Gloslistan sparades. Kopiera länken och dela med eleverna.", NotificationType.Success),
-    Notify("Något gick fel: " & First(Errors(Gloslistor)).Message, NotificationType.Error)
+Clear(colListaTmp)"""
+
+VARNING = (
+    'If(CountRows(Filter(colLista, IsBlank(Trim(Svenska)) || IsBlank(Trim(Mal)))) > 0, "Någon rad saknar ord.", '
+    'IsBlank(Trim(txtListNamn.Text)), "Skriv ett namn på listan.", "")'
+)
+
+SPARA_LISTA = """With(
+    {
+        bok: Coalesce(cmbBok.Selected.ID, 0),
+        kap: Coalesce(cmbKapitel.Selected.ID, 0)
+    },
+    // 1. Nya glosor (inte hämtade ur kapitlet) sparas också i kapitlets glosbank,
+    //    så att nästa lärare som väljer kapitlet hittar dem. Finns glosan redan där återanvänds den.
+    If(
+        kap > 0,
+        ClearCollect(colListaNya, Filter(colLista, BankID = 0));
+        ForAll(
+            colListaNya As r,
+            With(
+                { fanns: LookUp(glosor_glosor, KapitelID = kap && Title = Trim(r.Mal) && Svenska = Trim(r.Svenska)) },
+                Patch(
+                    colLista,
+                    LookUp(colLista, Nr = r.Nr),
+                    {
+                        BankID: If(
+                            IsBlank(fanns.ID),
+                            Patch(
+                                glosor_glosor,
+                                Defaults(glosor_glosor),
+                                {
+                                    Title: Trim(r.Mal),
+                                    Svenska: Trim(r.Svenska),
+                                    Genus: r.Genus,
+                                    Sprak: varGrupp.Sprak,
+                                    BokID: bok,
+                                    KapitelID: kap,
+                                    SkapadAv: User().FullName,
+                                    SkapadAvEpost: MinEpost
+                                }
+                            ).ID,
+                            fanns.ID
+                        )
+                    }
+                )
+            )
+        );
+        Clear(colListaNya)
+    );
+    // 2. Själva listan. Glosorna kopieras in som text (JSON) – ändringar i glosbanken påverkar inte listan.
+    With(
+        {
+            falt: {
+                Title: Trim(txtListNamn.Text),
+                Beskrivning: Trim(txtListBeskr.Text),
+                GruppID: varGrupp.ID,
+                Sprak: varGrupp.Sprak,
+                BokID: bok,
+                KapitelID: kap,
+                Aktiv: chkListAktiv.Checked,
+                Glosor: JSON(
+                    ForAll(colLista As r, { m: Trim(r.Mal), s: Trim(r.Svenska), g: r.Genus, b: r.BankID }),
+                    JSONFormat.Compact
+                )
+            }
+        },
+        With(
+            {
+                sparad: If(
+                    IsBlank(varLista),
+                    Patch(glosor_gloslistor, Defaults(glosor_gloslistor), falt, { LarareNamn: User().FullName, LarareEpost: MinEpost }),
+                    Patch(glosor_gloslistor, LookUp(glosor_gloslistor, ID = varLista.ID), falt)
+                )
+            },
+            If(
+                IsBlank(sparad.ID),
+                Notify("Något gick fel: " & First(Errors(glosor_gloslistor)).Message, NotificationType.Error),
+                Set(varLista, sparad);
+                Notify("Gloslistan är sparad.", NotificationType.Success);
+                Navigate(scrGrupp, ScreenTransition.None)
+            )
+        )
+    )
 )"""
 
+TIPS = '''"Tips när du skriver glosor
 
-def skarm_ny_lista():
-    w = "Parent.TemplateWidth"
-    kalla_rad = [
-        kryss(
-            "chkGlosa",
-            '""',
-            Default="!IsBlank(LookUp(colValda, ID = ThisItem.ID))",
-            OnCheck=f"If(IsBlank(LookUp(colValda, ID = ThisItem.ID)), Collect(colValda, {vald_post('ThisItem')}))",
-            OnUncheck="RemoveIf(colValda, ID = ThisItem.ID)",
-            **pos(8, 6, 40, 36),
-        ),
-        text(
-            "txtKMal",
-            "ThisItem.Title",
-            fet=True,
-            farg=genusfarg("ThisItem.Genus"),
-            **pos(52, 10, f"({w} - 60) / 2", 28),
-        ),
-        text("txtKSv", "ThisItem.Svenska", **pos(f"56 + ({w} - 60) / 2", 10, f"({w} - 60) / 2", 28)),
-        avdelare("rectKLinje"),
-    ]
-    vald_rad = [
-        text(
-            "txtVMal",
-            "ThisItem.Title",
-            fet=True,
-            farg=genusfarg("ThisItem.Genus"),
-            **pos(8, 8, f"({w} - 60) / 2", 28),
-        ),
-        text("txtVSv", "ThisItem.Svenska", **pos(f"12 + ({w} - 60) / 2", 8, f"({w} - 60) / 2", 28)),
-        taBortKnapp("btnVTaBort", "RemoveIf(colValda, ID = ThisItem.ID)", **pos(f"{w} - 42", 4, 38, 36)),
-        avdelare("rectVLinje"),
-    ]
-    lank = 'WebbAdress & "?lista=" & varSparadLista.ID'
-    fristaende = "chkFristaende.Value"
-    ej_fristaende = f"If({fristaende}, DisplayMode.Disabled, DisplayMode.Edit)"
+• Skriv grundform om inget annat ska tränas.
+• Skriv gärna artikel på substantiv: la casa, der Hund – inte bara casa, Hund.
+• Genusknappen efter ordet färgar det: röd = femininum, blå = maskulinum, grön = neutrum. Appen föreslår genus utifrån artikeln.
+• Flera godkända svar: skriv / mellan (la casa / el hogar). Valfri del inom parentes: (se) llamar.
+• Klistra in från Word eller Excel: en glosa per rad, tabb mellan målspråk och svenska."'''
 
-    vanster = kort(
-        "conNyLKalla",
+
+def skarm_lista():
+    B = "(Parent.TemplateWidth - 220) / 2"
+    bank = galleri(
+        "galBank",
+        BANK,
+        44,
         [
-            rubrik("txtNyLSteg1", '"1. Välj glosor"'),
+            ctl(
+                "chkBank",
+                KRYSS,
+                dict(
+                    Label='""',
+                    Default="ThisItem.ID in colLista.BankID",
+                    OnCheck=BANK_IN,
+                    OnUncheck="RemoveIf(colLista, BankID = ThisItem.ID)",
+                    **pos(8, 6, 40, 30),
+                ),
+            ),
+            inmatning(
+                "txtBankMal",
+                varde="ThisItem.Title",
+                Color=genusfarg("ThisItem.Genus"),
+                OnChange="Patch(glosor_glosor, ThisItem, { Title: Trim(Self.Text) })",
+                **pos(48, 4, B, 36),
+            ),
+            inmatning(
+                "txtBankSv",
+                varde="ThisItem.Svenska",
+                OnChange="Patch(glosor_glosor, ThisItem, { Svenska: Trim(Self.Text) })",
+                **pos(f"52 + {B}", 4, B, 36),
+            ),
+            genusknapp(
+                "btnBankGenus",
+                "ThisItem.Genus",
+                f"Patch(glosor_glosor, ThisItem, {{ Genus: {nasta_genus('ThisItem.Genus')} }})",
+                **pos("Parent.TemplateWidth - 124", 7, 78, 30),
+            ),
+            kryssknapp(
+                "btnBankTaBort",
+                "Remove(glosor_glosor, ThisItem)",
+                Visible="ThisItem.SkapadAvEpost = MinEpost",
+                **pos("Parent.TemplateWidth - 42", 7, 38, 30),
+            ),
+            avdelare("rectBankLinje"),
+        ],
+        Visible=f"!IsBlank({KAPITEL})",
+    )
+    kalla = kort(
+        "conLiKalla",
+        [
+            rubrik("txtLiSteg1", '"1. Bok och kapitel (valfritt)"'),
+            hjalptext(
+                "txtLiSteg1Info",
+                '"Kopplar du listan till ett kapitel ser du glosorna som redan lagts in där. Dina nya glosor sparas också till kapitlet, så att kollegorna hittar dem."',
+            ),
             rad(
-                "conNyLBokKapitel",
+                "conLiBokKapitel",
                 [
                     kombo(
-                        "cmbLBok",
-                        "Sort(Bocker, Title)",
+                        "cmbBok",
+                        "Sort(Filter(glosor_bocker, Sprak = varGrupp.Sprak), Title)",
                         "ThisItem.Title",
-                        "Bok",
+                        "Ingen bok",
                         FillPortions=1,
-                        OnChange="Reset(cmbLKapitel)",
-                        DisplayMode=ej_fristaende,
+                        DefaultSelectedItems="Filter(glosor_bocker, ID = varBokID)",
+                        OnChange="Set(varKapitelID, 0);\nReset(cmbKapitel)",
                     ),
                     kombo(
-                        "cmbLKapitel",
-                        "Sort(Filter(Kapitel, BokID = Coalesce(cmbLBok.Selected.ID, -1)), Ordning)",
+                        "cmbKapitel",
+                        "Sort(Filter(glosor_kapitel, BokID = Coalesce(cmbBok.Selected.ID, -1)), Ordning)",
                         "ThisItem.Title",
-                        "Kapitel",
+                        "Inget kapitel",
                         FillPortions=1,
-                        DisplayMode=ej_fristaende,
+                        DefaultSelectedItems="Filter(glosor_kapitel, ID = varKapitelID)",
+                        DisplayMode=KRAVER_BOK,
+                        OnChange=FORESLA_NAMN,
                     ),
                 ],
             ),
             rad(
-                "conNyLFristaende",
+                "conLiNyBok",
                 [
-                    kryss("chkFristaende", '"Fristående glosor (utan bok)"', FillPortions=1),
-                    kombo("cmbLSprak", "Sprakval", "ThisItem.Namn", "Språk", FillPortions=1, Visible=fristaende),
+                    inmatning("txtNyBok", "Ny bok…", FillPortions=1),
+                    knapp("btnNyBok", '"Skapa bok"', SKAPA_BOK, sekundar=True, Width=130),
+                    inmatning("txtNyttKapitel", "Nytt kapitel i boken…", FillPortions=1, DisplayMode=KRAVER_BOK),
+                    knapp("btnNyttKapitel", '"Skapa kapitel"', SKAPA_KAPITEL, sekundar=True, Width=140, DisplayMode=KRAVER_BOK),
                 ],
             ),
+            rubrik(
+                "txtLiBank",
+                '"Glosor i kapitlet (" & CountRows(galBank.AllItems) & ")"',
+                Visible=f"!IsBlank({KAPITEL})",
+            ),
+            hjalptext(
+                "txtLiBankInfo",
+                '"Bocka för glosorna du vill ha med. Rättar du en glosa här ändras den för alla lärare – men inte i listor som redan är sparade, där finns en egen kopia."',
+                Visible=f"!IsBlank({KAPITEL})",
+            ),
             rad(
-                "conNyLMarkera",
+                "conLiMarkera",
                 [
-                    knapp(
-                        "btnMarkeraAlla",
-                        '"Markera alla"',
-                        f"Collect(colValda, ForAll(Filter(galKalla.AllItems, !(ID in colValda.ID)) As g, {vald_post('g')}))",
-                        sekundar=True,
-                        Width=150,
-                    ),
+                    knapp("btnMarkeraAlla", '"Markera alla"', MARKERA_ALLA, sekundar=True, Width=150),
                     knapp(
                         "btnAvmarkeraAlla",
                         '"Avmarkera alla"',
-                        "RemoveIf(colValda, ID in galKalla.AllItems.ID)",
+                        "RemoveIf(colLista, BankID > 0 && BankID in galBank.AllItems.ID)",
                         sekundar=True,
                         Width=150,
                     ),
                 ],
+                Visible=f"!IsBlank({KAPITEL})",
             ),
-            galleri("galKalla", KALLA, 48, kalla_rad),
-            rubrik("txtNyLListor", '"…eller slå ihop befintliga gloslistor"'),
+            hjalptext(
+                "txtLiBankTom",
+                '"Inga glosor i kapitlet än. Glosorna du lägger in i listan sparas hit."',
+                Visible=f"!IsBlank({KAPITEL}) && CountRows(galBank.AllItems) = 0",
+            ),
+            bank,
+            ctl(
+                "conLiTips",
+                CONTAINER,
+                dict(
+                    LayoutDirection="LayoutDirection.Vertical",
+                    LayoutAlignItems="LayoutAlignItems.Stretch",
+                    LayoutGap=8,
+                    Fill="Tema.PrimarLjus",
+                    DropShadow="DropShadow.None",
+                    RadiusTopLeft=8,
+                    RadiusTopRight=8,
+                    RadiusBottomLeft=8,
+                    RadiusBottomRight=8,
+                    PaddingTop=12,
+                    PaddingBottom=12,
+                    PaddingLeft=14,
+                    PaddingRight=14,
+                    Height=230,
+                    LayoutMinHeight=160,
+                    Visible=f"IsBlank({KAPITEL})",
+                ),
+                [text("txtLiTips", TIPS, storlek=11, FillPortions=1)],
+                variant="AutoLayout",
+            ),
+        ],
+        FillPortions=1,
+        LayoutMinWidth=400,
+    )
+
+    R = "(Parent.TemplateWidth - 140) / 2"
+    galLista = galleri(
+        "galLista",
+        "colLista",
+        44,
+        [
+            inmatning(
+                "txtRadMal",
+                varde="ThisItem.Mal",
+                Color=genusfarg("ThisItem.Genus"),
+                OnChange="Patch(colLista, LookUp(colLista, Nr = ThisItem.Nr), { Mal: Self.Text })",
+                **pos(4, 4, R, 36),
+            ),
+            inmatning(
+                "txtRadSv",
+                varde="ThisItem.Svenska",
+                OnChange="Patch(colLista, LookUp(colLista, Nr = ThisItem.Nr), { Svenska: Self.Text })",
+                **pos(f"8 + {R}", 4, R, 36),
+            ),
+            genusknapp(
+                "btnRadGenus",
+                "ThisItem.Genus",
+                f"Patch(colLista, LookUp(colLista, Nr = ThisItem.Nr), {{ Genus: {nasta_genus('ThisItem.Genus')} }})",
+                **pos("Parent.TemplateWidth - 124", 7, 78, 30),
+            ),
+            kryssknapp(
+                "btnRadTaBort",
+                "Remove(colLista, LookUp(colLista, Nr = ThisItem.Nr))",
+                **pos("Parent.TemplateWidth - 42", 7, 38, 30),
+            ),
+            avdelare("rectRadLinje"),
+        ],
+        LayoutMinHeight=200,
+    )
+    listan = kort(
+        "conLiLista",
+        [
+            rubrik("txtLiSteg2", '"2. Gloslistan"'),
             rad(
-                "conNyLListor",
+                "conLiNamn",
                 [
-                    kombo(
-                        "cmbListor",
-                        "Sort(Gloslistor, Title)",
-                        "ThisItem.Title",
-                        "Välj en eller flera listor",
-                        flera=True,
-                        FillPortions=1,
+                    inmatning(
+                        "txtListNamn",
+                        "Namn, t.ex. Kapitel 3 – Familjen",
+                        varde=f"If({NY_LISTA}, varForslagNamn, varLista.Title)",
+                        FillPortions=2,
                     ),
-                    knapp("btnLaggTillListor", '"Lägg till glosorna"', LAGG_TILL_LISTOR, sekundar=True, Width=170),
+                    inmatning(
+                        "txtListBeskr",
+                        "Beskrivning (valfri), t.ex. Prov fredag v. 12",
+                        varde=f'If({NY_LISTA}, "", varLista.Beskrivning)',
+                        FillPortions=3,
+                    ),
+                ],
+            ),
+            kryss(
+                "chkListAktiv",
+                '"Aktiv – listan visas överst för eleverna"',
+                Default=f"If({NY_LISTA}, true, varLista.Aktiv)",
+            ),
+            etikett("txtLiNyaEt", '"Lägg till nya glosor"'),
+            rad(
+                "conLiEnGlosa",
+                [
+                    inmatning("txtNyMal", "Målspråk, t.ex. la casa", FillPortions=1),
+                    inmatning("txtNySv", "Svenska, t.ex. huset", FillPortions=1),
+                    knapp("btnLaggTill", '"Lägg till"', LAGG_TILL_EN, ikon="Add", Width=130),
+                ],
+            ),
+            inmatning(
+                "txtKlistra",
+                "…eller klistra in många på en gång: en glosa per rad, tabb (eller ; eller -) mellan orden",
+                Type="TextInputType.Multiline",
+                Height=80,
+                LayoutMinHeight=80,
+            ),
+            rad(
+                "conLiKlistraKnappar",
+                [
+                    knapp("btnTolka", '"Lägg till raderna"', TOLKA, sekundar=True, FillPortions=1),
+                    knapp("btnByt", '"⇄ Byt plats på språken (nya rader)"', BYT, sekundar=True, FillPortions=1),
+                ],
+            ),
+            rad(
+                "conLiValdaRubrik",
+                [
+                    rubrik("txtLiValda", '"Glosor i listan (" & CountRows(colLista) & ")"', FillPortions=1),
+                    knapp("btnTomLista", '"Töm"', "Clear(colLista)", sekundar=True, Width=90),
                 ],
             ),
             hjalptext(
-                "txtNyLListorInfo",
-                '"Glosorna återanvänds – inget dupliceras. Samma glosa läggs bara till en gång."',
+                "txtLiValdaInfo",
+                '"Det här är listans egna kopior. Ändringar här påverkar inte kapitlets glosor eller andra listor."',
             ),
-        ],
-        FillPortions=1,
-        LayoutMinWidth=420,
-    )
-
-    hoger = kort(
-        "conNyLLista",
-        [
-            rubrik("txtNyLSteg2", '"2. Din gloslista"'),
-            inmatning(
-                "txtListNamn",
-                "Namn, t.ex. Kapitel 3 glosor",
-                varde="If(IsBlank(varRedigeraLista), varMallNamn, varRedigeraLista.Title)",
-            ),
-            inmatning(
-                "txtListBeskr",
-                "Beskrivning (valfri), t.ex. Prov fredag v. 12",
-                varde='If(IsBlank(varRedigeraLista), "", varRedigeraLista.Beskrivning)',
-            ),
-            rad(
-                "conNyLValdaRubrik",
-                [
-                    rubrik("txtValda", '"Valda glosor (" & CountRows(colValda) & ")"', FillPortions=1),
-                    knapp("btnTomLista", '"Töm"', "Clear(colValda)", sekundar=True, Width=90),
-                ],
-            ),
-            galleri("galValda", "colValda", 44, vald_rad),
+            galLista,
+            text("txtListVarning", VARNING, hojd=22, storlek=11, farg="Tema.Fel"),
             knapp(
                 "btnSparaLista",
-                'If(IsBlank(varRedigeraLista), "Spara gloslista", "Spara ändringar")',
+                f'If({NY_LISTA}, "Spara gloslistan", "Spara ändringar")',
                 SPARA_LISTA,
+                ikon="Save",
                 Height=48,
-                DisplayMode="If(CountRows(colValda) > 0 && !IsBlank(Trim(txtListNamn.Text)), DisplayMode.Edit, DisplayMode.Disabled)",
-            ),
-            rad(
-                "conNyLLank",
-                [
-                    text("txtLank", '"Länk till eleverna: " & ' + lank, hojd=40, farg="Tema.Primar", FillPortions=1),
-                    knapp(
-                        "btnKopieraLank",
-                        '"Kopiera länk"',
-                        f'Copy({lank});\nNotify("Länken är kopierad.", NotificationType.Success)',
-                        sekundar=True,
-                        Width=140,
-                    ),
-                ],
-                Visible="!IsBlank(varSparadLista)",
+                LayoutMinHeight=48,
+                DisplayMode="If(CountRows(colLista) > 0 && IsBlank(txtListVarning.Text), DisplayMode.Edit, DisplayMode.Disabled)",
             ),
         ],
         FillPortions=1,
-        LayoutMinWidth=420,
+        LayoutMinWidth=440,
     )
-
-    innehall = kropp("conNyLKropp", [vanster, hoger])
-    return (
-        "scrNyLista",
-        {
-            "Fill": "Tema.Bakgrund",
-            "OnVisible": "Set(varSparadLista, varRedigeraLista);\nReset(txtListNamn);\nReset(txtListBeskr)",
-        },
-        [skarm("NyL", 'If(IsBlank(varRedigeraLista), "Skapa gloslista", "Redigera gloslista")', innehall)],
-    )
-
-
-# ---------- Skärm 4: Gloslistor ----------
-
-LADDA_VALDA = """Clear(colValda);
-ForAll(
-    Split(ThisItem.GlosaIDs, ";") As idText,
-    If(
-        !IsBlank(Trim(idText.Value)) && IsBlank(LookUp(colValda, ID = Value(idText.Value))),
-        With(
-            { g: LookUp(Glosor, ID = Value(idText.Value)) },
-            If(!IsBlank(g.ID), Collect(colValda, %POST%))
-        )
-    )
-);""".replace("%POST%", vald_post("g"))
-
-
-def skarm_listor():
-    w = "Parent.TemplateWidth"
-    egen = "ThisItem.LarareEpost = User().Email"
-    antal = 'CountRows(Filter(Split(ThisItem.GlosaIDs, ";"), !IsBlank(Trim(Value))))'
-    lank = 'WebbAdress & "?lista=" & ThisItem.ID'
-    textbredd = f"Max(200, {w} - 720)"
-    rad_ = [
-        text(
-            "txtLTitel",
-            "ThisItem.Title",
-            storlek=14,
-            fet="FontWeight.Bold",
-            farg="If(ThisItem.Aktiv, Tema.Brodtext, Tema.TextDampad)",
-            **pos(16, 10, textbredd, 30),
-        ),
-        text(
-            "txtLMeta",
-            f'ThisItem.LarareNamn & " · " & {antal} & " glosor · " & '
-            "Coalesce(LookUp(Sprakval, Kod = ThisItem.Sprak).Namn, ThisItem.Sprak) & "
-            'If(ThisItem.Aktiv, "", " · DOLD för eleverna")'
-            ' & If(IsBlank(ThisItem.Beskrivning), "", " · " & ThisItem.Beskrivning)',
-            storlek=11,
-            farg="Tema.TextDampad",
-            **pos(16, 40, textbredd, 24),
-        ),
-        text("txtLLank", lank, storlek=10, farg="Tema.Primar", **pos(16, 64, textbredd, 22)),
-        knapp(
-            "btnLKopiera",
-            '"Kopiera länk"',
-            f'Copy({lank});\nNotify("Länken är kopierad.", NotificationType.Success)',
-            sekundar=True,
-            **pos(f"{w} - 690", 26, 125, 40),
-        ),
-        knapp(
-            "btnLRedigera",
-            '"Redigera"',
-            LADDA_VALDA + "\nSet(varRedigeraLista, ThisItem);\nNavigate(scrNyLista, ScreenTransition.None)",
-            sekundar=True,
-            Visible=egen,
-            **pos(f"{w} - 555", 26, 105, 40),
-        ),
-        knapp(
-            "btnLMall",
-            '"Använd som mall"',
-            LADDA_VALDA
-            + '\nSet(varRedigeraLista, Blank());\nSet(varMallNamn, "Kopia av " & ThisItem.Title);\n'
-            "Navigate(scrNyLista, ScreenTransition.None)",
-            sekundar=True,
-            **pos(f"{w} - 440", 26, 140, 40),
-        ),
-        knapp(
-            "btnLAktiv",
-            'If(ThisItem.Aktiv, "Dölj", "Visa")',
-            "Patch(Gloslistor, ThisItem, { Aktiv: !ThisItem.Aktiv })",
-            sekundar=True,
-            Visible=egen,
-            **pos(f"{w} - 290", 26, 90, 40),
-        ),
-        knapp(
-            "btnLTaBort",
-            'If(varTaBortID = ThisItem.ID, "Bekräfta!", "Ta bort")',
-            "If(\n    varTaBortID = ThisItem.ID,\n    Remove(Gloslistor, ThisItem);\n    Set(varTaBortID, 0),\n"
-            "    Set(varTaBortID, ThisItem.ID)\n)",
-            Appearance='If(varTaBortID = ThisItem.ID, ButtonAppearance.Primary, ButtonAppearance.Secondary)',
-            BasePaletteColor="Tema.Fel",
-            Visible=egen,
-            **pos(f"{w} - 190", 26, 170, 40),
-        ),
-        avdelare("rectLLinje"),
-    ]
-    innehall = kropp(
-        "conLisKropp",
-        [
-            rad(
-                "conLisVerktyg",
-                [
-                    kryss("chkAllaListor", '"Visa alla lärares listor"', FillPortions=1),
-                    knapp(
-                        "btnLisNy",
-                        '"+ Ny gloslista"',
-                        'Set(varRedigeraLista, Blank());\nSet(varMallNamn, "");\nClear(colValda);\n'
-                        "Navigate(scrNyLista, ScreenTransition.None)",
-                        Width=180,
-                    ),
-                ],
-                LayoutAlignItems="LayoutAlignItems.Center",
-            ),
-            kort(
-                "conLisLista",
-                [
-                    galleri(
-                        "galListor",
-                        "Sort(\n    If(chkAllaListor.Value, Gloslistor, Filter(Gloslistor, LarareEpost = User().Email)),\n"
-                        "    ID,\n    SortOrder.Descending\n)",
-                        92,
-                        rad_,
-                    )
-                ],
-                FillPortions=1,
-                PaddingTop=4,
-                PaddingBottom=4,
-            ),
-        ],
-        riktning="v",
-    )
-    return "scrListor", {"Fill": "Tema.Bakgrund", "OnVisible": "Set(varTaBortID, 0)"}, [
-        skarm("Lis", '"Gloslistor"', innehall)
+    innehall = kropp("conLiKropp", [kalla, listan])
+    tillbaka = ('"Tillbaka till " & varGrupp.Title', "Navigate(scrGrupp, ScreenTransition.None)")
+    return "scrLista", {"Fill": "Tema.Bakgrund", "OnVisible": LADDA_LISTA}, [
+        skarm("Li", f'If({NY_LISTA}, "Ny gloslista", "Redigera: " & varLista.Title)', innehall, tillbaka)
     ]
 
 
@@ -1099,8 +1447,11 @@ def app_formulas():
     r = [
         "// Klistra in i App → egenskapen Formulas (välj App i trädvyn, sedan Formulas i listan uppe till vänster).",
         "",
-        "// Adressen till elevernas övningssida. Används för länkarna till gloslistorna.",
+        "// Adressen till elevernas övningssida. Används för elevlänkarna.",
         'WebbAdress = "https://fjellandermedia.github.io/glosor/";',
+        "",
+        "// Inloggad lärares e-post med små bokstäver. Används för att hitta lärarens grupper.",
+        "MinEpost = Lower(User().Email);",
         "",
         "// Färgschemat. Alla färger i appen hämtas härifrån – ändra en färgkod så ändras hela appen.",
         "Tema = {",
@@ -1145,27 +1496,9 @@ def till_svensk_syntax(kod):
 
 # ---------- YAML-utskrift ----------
 
-_STRANG = re.compile(r'"(?:[^"]|"")*"')
-_KALLA = re.compile(r"\b(" + "|".join(DATAKALLOR) + r")\b")
-
-
-def byt_datakallor(formel):
-    delar = []
-    pos_ = 0
-    for m in _STRANG.finditer(formel):
-        delar.append(_KALLA.sub(lambda x: DATAKALLOR[x.group(1)], formel[pos_ : m.start()]))
-        delar.append(m.group(0))
-        pos_ = m.end()
-    delar.append(_KALLA.sub(lambda x: DATAKALLOR[x.group(1)], formel[pos_:]))
-    return "".join(delar)
-
-
-def varde(v):
-    return "=" + byt_datakallor(str(v))
-
 
 def skriv_varde(rader, nyckel, v, indrag):
-    s = varde(v)
+    s = "=" + str(v)
     pad = " " * indrag
     if "\n" in s or any(t in s for t in (": ", " #", "\t")) or s.endswith(":"):
         rader.append(f"{pad}{nyckel}: |-")
@@ -1226,9 +1559,11 @@ def kontrollera_unika(skarmar):
 
 
 def main():
-    skarmar = [skarm_start(), skarm_glosor(), skarm_ny_lista(), skarm_listor()]
+    skarmar = [skarm_grupper(), skarm_grupp_inst(), skarm_grupp(), skarm_lista()]
     kontrollera_unika(skarmar)
     (UT / "kontroller").mkdir(parents=True, exist_ok=True)
+    for gammal in [*UT.glob("*.yaml"), *(UT / "kontroller").glob("*.yaml")]:
+        gammal.unlink()
     for i, (namn, props, kontroller) in enumerate(skarmar, 1):
         fil = UT / f"{i}-{namn}.yaml"
         fil.write_text(skriv_skarm(namn, props, kontroller), encoding="utf-8")

@@ -1,7 +1,10 @@
 // Klistra in i App → egenskapen Formulas (välj App i trädvyn, sedan Formulas i listan uppe till vänster).
 
-// Adressen till elevernas övningssida. Används för länkarna till gloslistorna.
+// Adressen till elevernas övningssida. Används för elevlänkarna.
 WebbAdress = "https://fjellandermedia.github.io/glosor/";
+
+// Inloggad lärares e-post med små bokstäver. Används för att hitta lärarens grupper.
+MinEpost = Lower(User().Email);
 
 // Färgschemat. Alla färger i appen hämtas härifrån – ändra en färgkod så ändras hela appen.
 Tema = {

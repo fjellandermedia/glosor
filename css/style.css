@@ -840,3 +840,39 @@ details.grupp > summary {
     transition: none !important;
   }
 }
+
+/* ---------- Gruppsidan ---------- */
+
+.valbar-text {
+  display: block;
+  cursor: pointer;
+}
+
+.ordlista {
+  margin-top: 8px;
+  font-size: 0.95rem;
+}
+
+.ordlista > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+  width: fit-content;
+}
+
+.ordlista ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  columns: 2 220px;
+  column-gap: 28px;
+}
+
+.ordlista li {
+  break-inside: avoid;
+  padding: 2px 0;
+}
+
+.ordlista .sv {
+  color: var(--dampad);
+}

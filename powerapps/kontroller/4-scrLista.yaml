@@ -1,0 +1,846 @@
+- conLi:
+    Control: GroupContainer@1.5.0
+    Variant: AutoLayout
+    Properties:
+      LayoutDirection: =LayoutDirection.Vertical
+      LayoutAlignItems: =LayoutAlignItems.Stretch
+      LayoutGap: =0
+      Fill: =Tema.Bakgrund
+      DropShadow: =DropShadow.None
+      X: =0
+      Y: =0
+      Width: =Parent.Width
+      Height: =Parent.Height
+    Children:
+      - conLiHuvud:
+          Control: GroupContainer@1.5.0
+          Variant: AutoLayout
+          Properties:
+            LayoutDirection: =LayoutDirection.Vertical
+            LayoutAlignItems: =LayoutAlignItems.Start
+            LayoutGap: =0
+            Fill: =Tema.Primar
+            DropShadow: =DropShadow.None
+            Height: =72
+            LayoutMaxHeight: =100
+            PaddingTop: =10
+            PaddingBottom: =4
+            PaddingLeft: =10
+            PaddingRight: =24
+          Children:
+            - btnLiTillbaka:
+                Control: ModernButton@1.0.0
+                Properties:
+                  Text: ="Tillbaka till " & varGrupp.Title
+                  OnSelect: =Navigate(scrGrupp, ScreenTransition.None)
+                  Align: =Align.Left
+                  Appearance: =ButtonAppearance.Transparent
+                  BasePaletteColor: =Tema.Primar
+                  Color: =Tema.TextPaPrimar
+                  Icon: ="ArrowLeft"
+                  IconStyle: =IconStyle.Filled
+                  Height: =25
+                  Width: =320
+            - txtLiTitel:
+                Control: ModernText@1.0.0
+                Properties:
+                  Text: |-
+                    =If(IsBlank(varLista), "Ny gloslista", "Redigera: " & varLista.Title)
+                  Size: =30
+                  Color: =Tema.TextPaPrimar
+                  Height: =36
+                  FontWeight: =FontWeight.Bold
+                  FillPortions: =1
+                  AutoHeight: =true
+                  PaddingLeft: =12
+                  Wrap: =false
+      - conLiKropp:
+          Control: GroupContainer@1.5.0
+          Variant: AutoLayout
+          Properties:
+            LayoutDirection: =LayoutDirection.Horizontal
+            LayoutAlignItems: =LayoutAlignItems.Stretch
+            LayoutGap: =16
+            Fill: =RGBA(0, 0, 0, 0)
+            DropShadow: =DropShadow.None
+            FillPortions: =1
+            PaddingTop: =16
+            PaddingBottom: =16
+            PaddingLeft: =16
+            PaddingRight: =16
+          Children:
+            - conLiKalla:
+                Control: GroupContainer@1.5.0
+                Variant: AutoLayout
+                Properties:
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutGap: =8
+                  Fill: =Tema.Yta
+                  DropShadow: =DropShadow.None
+                  BorderColor: =Tema.Linje
+                  BorderThickness: =1
+                  RadiusTopLeft: =12
+                  RadiusTopRight: =12
+                  RadiusBottomLeft: =12
+                  RadiusBottomRight: =12
+                  PaddingTop: =16
+                  PaddingBottom: =16
+                  PaddingLeft: =16
+                  PaddingRight: =16
+                  LayoutOverflowY: =LayoutOverflow.Scroll
+                  FillPortions: =1
+                  LayoutMinWidth: =400
+                Children:
+                  - txtLiSteg1:
+                      Control: ModernText@1.0.0
+                      Properties:
+                        Text: ="1. Bok och kapitel (valfritt)"
+                        Size: =14
+                        Color: =Tema.Brodtext
+                        Height: =30
+                        FontWeight: =FontWeight.Semibold
+                  - txtLiSteg1Info:
+                      Control: ModernText@1.0.0
+                      Properties:
+                        Text: ="Kopplar du listan till ett kapitel ser du glosorna som redan lagts in där. Dina nya glosor sparas också till kapitlet, så att kollegorna hittar dem."
+                        Size: =10
+                        Color: =Tema.TextDampad
+                        Height: =22
+                        AutoHeight: =true
+                  - conLiBokKapitel:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutGap: =8
+                        Fill: =RGBA(0, 0, 0, 0)
+                        DropShadow: =DropShadow.None
+                        Height: =40
+                        LayoutMinHeight: =40
+                        LayoutMaxHeight: =40
+                      Children:
+                        - cmbBok:
+                            Control: ModernCombobox@1.1.2
+                            Properties:
+                              Items: =Sort(Filter(glosor_bocker, Sprak = varGrupp.Sprak), Title)
+                              ItemDisplayText: =ThisItem.Title
+                              SelectMultiple: =false
+                              InputTextPlaceholder: ="Ingen bok"
+                              Height: =40
+                              FillPortions: =1
+                              DefaultSelectedItems: =Filter(glosor_bocker, ID = varBokID)
+                              OnChange: |-
+                                =Set(varKapitelID, 0);
+                                Reset(cmbKapitel)
+                        - cmbKapitel:
+                            Control: ModernCombobox@1.1.2
+                            Properties:
+                              Items: =Sort(Filter(glosor_kapitel, BokID = Coalesce(cmbBok.Selected.ID, -1)), Ordning)
+                              ItemDisplayText: =ThisItem.Title
+                              SelectMultiple: =false
+                              InputTextPlaceholder: ="Inget kapitel"
+                              Height: =40
+                              FillPortions: =1
+                              DefaultSelectedItems: =Filter(glosor_kapitel, ID = varKapitelID)
+                              DisplayMode: =If(IsBlank(cmbBok.Selected.ID), DisplayMode.Disabled, DisplayMode.Edit)
+                              OnChange: |-
+                                =If(
+                                    IsBlank(Trim(txtListNamn.Text)) && !IsBlank(cmbKapitel.Selected.ID),
+                                    Set(varForslagNamn, cmbBok.Selected.Title & " – " & cmbKapitel.Selected.Title);
+                                    Reset(txtListNamn)
+                                )
+                  - conLiNyBok:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutGap: =8
+                        Fill: =RGBA(0, 0, 0, 0)
+                        DropShadow: =DropShadow.None
+                        Height: =40
+                        LayoutMinHeight: =40
+                        LayoutMaxHeight: =40
+                      Children:
+                        - txtNyBok:
+                            Control: ModernTextInput@1.1.3
+                            Properties:
+                              Default: =""
+                              Placeholder: ="Ny bok…"
+                              Height: =40
+                              FillPortions: =1
+                        - btnNyBok:
+                            Control: ModernButton@1.0.0
+                            Properties:
+                              Text: ="Skapa bok"
+                              OnSelect: |-
+                                =If(
+                                    !IsBlank(Trim(txtNyBok.Text)),
+                                    Set(varBokID, Patch(glosor_bocker, Defaults(glosor_bocker), { Title: Trim(txtNyBok.Text), Sprak: varGrupp.Sprak }).ID);
+                                    Set(varKapitelID, 0);
+                                    Reset(txtNyBok);
+                                    Reset(cmbBok);
+                                    Reset(cmbKapitel),
+                                    Notify("Skriv bokens namn först.", NotificationType.Warning)
+                                )
+                              Appearance: =ButtonAppearance.Secondary
+                              BasePaletteColor: =Tema.Primar
+                              Height: =40
+                              Width: =130
+                        - txtNyttKapitel:
+                            Control: ModernTextInput@1.1.3
+                            Properties:
+                              Default: =""
+                              Placeholder: ="Nytt kapitel i boken…"
+                              Height: =40
+                              FillPortions: =1
+                              DisplayMode: =If(IsBlank(cmbBok.Selected.ID), DisplayMode.Disabled, DisplayMode.Edit)
+                        - btnNyttKapitel:
+                            Control: ModernButton@1.0.0
+                            Properties:
+                              Text: ="Skapa kapitel"
+                              OnSelect: |-
+                                =If(
+                                    !IsBlank(Trim(txtNyttKapitel.Text)) && !IsBlank(cmbBok.Selected.ID),
+                                    Set(varBokID, cmbBok.Selected.ID);
+                                    Set(
+                                        varKapitelID,
+                                        Patch(
+                                            glosor_kapitel,
+                                            Defaults(glosor_kapitel),
+                                            {
+                                                Title: Trim(txtNyttKapitel.Text),
+                                                BokID: cmbBok.Selected.ID,
+                                                Ordning: Coalesce(
+                                                    First(Sort(Filter(glosor_kapitel, BokID = cmbBok.Selected.ID), Ordning, SortOrder.Descending)).Ordning,
+                                                    0
+                                                ) + 1
+                                            }
+                                        ).ID
+                                    );
+                                    Reset(txtNyttKapitel);
+                                    Reset(cmbKapitel),
+                                    Notify("Välj bok och skriv kapitlets namn.", NotificationType.Warning)
+                                )
+                              Appearance: =ButtonAppearance.Secondary
+                              BasePaletteColor: =Tema.Primar
+                              Height: =40
+                              Width: =140
+                              DisplayMode: =If(IsBlank(cmbBok.Selected.ID), DisplayMode.Disabled, DisplayMode.Edit)
+                  - txtLiBank:
+                      Control: ModernText@1.0.0
+                      Properties:
+                        Text: ="Glosor i kapitlet (" & CountRows(galBank.AllItems) & ")"
+                        Size: =14
+                        Color: =Tema.Brodtext
+                        Height: =30
+                        FontWeight: =FontWeight.Semibold
+                        Visible: =!IsBlank(cmbKapitel.Selected.ID)
+                  - txtLiBankInfo:
+                      Control: ModernText@1.0.0
+                      Properties:
+                        Text: ="Bocka för glosorna du vill ha med. Rättar du en glosa här ändras den för alla lärare – men inte i listor som redan är sparade, där finns en egen kopia."
+                        Size: =10
+                        Color: =Tema.TextDampad
+                        Height: =22
+                        AutoHeight: =true
+                        Visible: =!IsBlank(cmbKapitel.Selected.ID)
+                  - conLiMarkera:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutGap: =8
+                        Fill: =RGBA(0, 0, 0, 0)
+                        DropShadow: =DropShadow.None
+                        Height: =40
+                        LayoutMinHeight: =40
+                        LayoutMaxHeight: =40
+                        Visible: =!IsBlank(cmbKapitel.Selected.ID)
+                      Children:
+                        - btnMarkeraAlla:
+                            Control: ModernButton@1.0.0
+                            Properties:
+                              Text: ="Markera alla"
+                              OnSelect: |-
+                                =With(
+                                    {
+                                        start: Coalesce(Max(colLista, Nr), 0),
+                                        nya: Filter(galBank.AllItems, !(ID in colLista.BankID))
+                                    },
+                                    Collect(
+                                        colLista,
+                                        ForAll(
+                                            Sequence(CountRows(nya)) As n,
+                                            With(
+                                                { g: Index(nya, n.Value) },
+                                                { Nr: start + n.Value, Mal: g.Title, Svenska: g.Svenska, Genus: Coalesce(g.Genus, ""), BankID: g.ID }
+                                            )
+                                        )
+                                    )
+                                )
+                              Appearance: =ButtonAppearance.Secondary
+                              BasePaletteColor: =Tema.Primar
+                              Height: =40
+                              Width: =150
+                        - btnAvmarkeraAlla:
+                            Control: ModernButton@1.0.0
+                            Properties:
+                              Text: ="Avmarkera alla"
+                              OnSelect: =RemoveIf(colLista, BankID > 0 && BankID in galBank.AllItems.ID)
+                              Appearance: =ButtonAppearance.Secondary
+                              BasePaletteColor: =Tema.Primar
+                              Height: =40
+                              Width: =150
+                  - txtLiBankTom:
+                      Control: ModernText@1.0.0
+                      Properties:
+                        Text: ="Inga glosor i kapitlet än. Glosorna du lägger in i listan sparas hit."
+                        Size: =10
+                        Color: =Tema.TextDampad
+                        Height: =22
+                        AutoHeight: =true
+                        Visible: =!IsBlank(cmbKapitel.Selected.ID) && CountRows(galBank.AllItems) = 0
+                  - galBank:
+                      Control: Gallery@2.15.0
+                      Variant: BrowseLayout_Vertical_TwoTextOneImageVariant_ver5.0
+                      Properties:
+                        Items: =If(!IsBlank(cmbKapitel.Selected.ID), Filter(glosor_glosor, KapitelID = cmbKapitel.Selected.ID), Filter(glosor_glosor, ID = -1))
+                        TemplateSize: =44
+                        TemplatePadding: =0
+                        FillPortions: =1
+                        LayoutMinHeight: =160
+                        Fill: =RGBA(0, 0, 0, 0)
+                        BorderThickness: =0
+                        ShowScrollbar: =true
+                        Visible: =!IsBlank(cmbKapitel.Selected.ID)
+                      Children:
+                        - chkBank:
+                            Control: ModernCheckbox@1.0.2
+                            Properties:
+                              Label: =""
+                              Default: =ThisItem.ID in colLista.BankID
+                              OnCheck: |-
+                                =If(
+                                    !(ThisItem.ID in colLista.BankID),
+                                    Collect(colLista, { Nr: Coalesce(Max(colLista, Nr), 0) + 1, Mal: ThisItem.Title, Svenska: ThisItem.Svenska, Genus: Coalesce(ThisItem.Genus, ""), BankID: ThisItem.ID })
+                                )
+                              OnUncheck: =RemoveIf(colLista, BankID = ThisItem.ID)
+                              X: =8
+                              Y: =6
+                              Width: =40
+                              Height: =30
+                        - txtBankMal:
+                            Control: ModernTextInput@1.1.3
+                            Properties:
+                              Default: =ThisItem.Title
+                              Placeholder: =""
+                              Height: =36
+                              Color: =Switch(ThisItem.Genus, "f", Tema.GenusF, "m", Tema.GenusM, "n", Tema.GenusN, Tema.Brodtext)
+                              OnChange: |-
+                                =Patch(glosor_glosor, ThisItem, { Title: Trim(Self.Text) })
+                              X: =48
+                              Y: =4
+                              Width: =(Parent.TemplateWidth - 220) / 2
+                        - txtBankSv:
+                            Control: ModernTextInput@1.1.3
+                            Properties:
+                              Default: =ThisItem.Svenska
+                              Placeholder: =""
+                              Height: =36
+                              OnChange: |-
+                                =Patch(glosor_glosor, ThisItem, { Svenska: Trim(Self.Text) })
+                              X: =52 + (Parent.TemplateWidth - 220) / 2
+                              Y: =4
+                              Width: =(Parent.TemplateWidth - 220) / 2
+                        - btnBankGenus:
+                            Control: ModernButton@1.0.0
+                            Properties:
+                              Text: =Switch(ThisItem.Genus, "m", "mask.", "f", "fem.", "n", "neutr.", "genus")
+                              OnSelect: |-
+                                =Patch(glosor_glosor, ThisItem, { Genus: Switch(ThisItem.Genus, "m", "f", "f", "n", "n", "", "m") })
+                              Appearance: =If(IsBlank(ThisItem.Genus), ButtonAppearance.Secondary, ButtonAppearance.Primary)
+                              BasePaletteColor: =Switch(ThisItem.Genus, "f", Tema.GenusF, "m", Tema.GenusM, "n", Tema.GenusN, Tema.Primar)
+                              Height: =30
+                              Width: =78
+                              X: =Parent.TemplateWidth - 124
+                              Y: =7
+                        - btnBankTaBort:
+                            Control: ModernButton@1.0.0
+                            Properties:
+                              OnSelect: =Remove(glosor_glosor, ThisItem)
+                              Appearance: =ButtonAppearance.Subtle
+                              BasePaletteColor: =Tema.Primar
+                              Height: =30
+                              Width: =38
+                              Text: ="✕"
+                              Visible: =ThisItem.SkapadAvEpost = MinEpost
+                              X: =Parent.TemplateWidth - 42
+                              Y: =7
+                        - rectBankLinje:
+                            Control: Rectangle@2.3.0
+                            Properties:
+                              X: =0
+                              Y: =Parent.TemplateHeight - 1
+                              Width: =Parent.TemplateWidth
+                              Height: =1
+                              Fill: =Tema.Linje
+                  - conLiTips:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        LayoutDirection: =LayoutDirection.Vertical
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutGap: =8
+                        Fill: =Tema.PrimarLjus
+                        DropShadow: =DropShadow.None
+                        RadiusTopLeft: =8
+                        RadiusTopRight: =8
+                        RadiusBottomLeft: =8
+                        RadiusBottomRight: =8
+                        PaddingTop: =12
+                        PaddingBottom: =12
+                        PaddingLeft: =14
+                        PaddingRight: =14
+                        Height: =230
+                        LayoutMinHeight: =160
+                        Visible: =IsBlank(cmbKapitel.Selected.ID)
+                      Children:
+                        - txtLiTips:
+                            Control: ModernText@1.0.0
+                            Properties:
+                              Text: |-
+                                ="Tips när du skriver glosor
+
+                                • Skriv grundform om inget annat ska tränas.
+                                • Skriv gärna artikel på substantiv: la casa, der Hund – inte bara casa, Hund.
+                                • Genusknappen efter ordet färgar det: röd = femininum, blå = maskulinum, grön = neutrum. Appen föreslår genus utifrån artikeln.
+                                • Flera godkända svar: skriv / mellan (la casa / el hogar). Valfri del inom parentes: (se) llamar.
+                                • Klistra in från Word eller Excel: en glosa per rad, tabb mellan målspråk och svenska."
+                              Size: =11
+                              Color: =Tema.Brodtext
+                              Height: =28
+                              FillPortions: =1
+            - conLiLista:
+                Control: GroupContainer@1.5.0
+                Variant: AutoLayout
+                Properties:
+                  LayoutDirection: =LayoutDirection.Vertical
+                  LayoutAlignItems: =LayoutAlignItems.Stretch
+                  LayoutGap: =8
+                  Fill: =Tema.Yta
+                  DropShadow: =DropShadow.None
+                  BorderColor: =Tema.Linje
+                  BorderThickness: =1
+                  RadiusTopLeft: =12
+                  RadiusTopRight: =12
+                  RadiusBottomLeft: =12
+                  RadiusBottomRight: =12
+                  PaddingTop: =16
+                  PaddingBottom: =16
+                  PaddingLeft: =16
+                  PaddingRight: =16
+                  LayoutOverflowY: =LayoutOverflow.Scroll
+                  FillPortions: =1
+                  LayoutMinWidth: =440
+                Children:
+                  - txtLiSteg2:
+                      Control: ModernText@1.0.0
+                      Properties:
+                        Text: ="2. Gloslistan"
+                        Size: =14
+                        Color: =Tema.Brodtext
+                        Height: =30
+                        FontWeight: =FontWeight.Semibold
+                  - conLiNamn:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutGap: =8
+                        Fill: =RGBA(0, 0, 0, 0)
+                        DropShadow: =DropShadow.None
+                        Height: =40
+                        LayoutMinHeight: =40
+                        LayoutMaxHeight: =40
+                      Children:
+                        - txtListNamn:
+                            Control: ModernTextInput@1.1.3
+                            Properties:
+                              Default: =If(IsBlank(varLista), varForslagNamn, varLista.Title)
+                              Placeholder: ="Namn, t.ex. Kapitel 3 – Familjen"
+                              Height: =40
+                              FillPortions: =2
+                        - txtListBeskr:
+                            Control: ModernTextInput@1.1.3
+                            Properties:
+                              Default: =If(IsBlank(varLista), "", varLista.Beskrivning)
+                              Placeholder: ="Beskrivning (valfri), t.ex. Prov fredag v. 12"
+                              Height: =40
+                              FillPortions: =3
+                  - chkListAktiv:
+                      Control: ModernCheckbox@1.0.2
+                      Properties:
+                        Label: ="Aktiv – listan visas överst för eleverna"
+                        Height: =36
+                        Default: =If(IsBlank(varLista), true, varLista.Aktiv)
+                  - txtLiNyaEt:
+                      Control: ModernText@1.0.0
+                      Properties:
+                        Text: ="Lägg till nya glosor"
+                        Size: =11
+                        Color: =Tema.TextDampad
+                        Height: =22
+                        FontWeight: =FontWeight.Semibold
+                  - conLiEnGlosa:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutGap: =8
+                        Fill: =RGBA(0, 0, 0, 0)
+                        DropShadow: =DropShadow.None
+                        Height: =40
+                        LayoutMinHeight: =40
+                        LayoutMaxHeight: =40
+                      Children:
+                        - txtNyMal:
+                            Control: ModernTextInput@1.1.3
+                            Properties:
+                              Default: =""
+                              Placeholder: ="Målspråk, t.ex. la casa"
+                              Height: =40
+                              FillPortions: =1
+                        - txtNySv:
+                            Control: ModernTextInput@1.1.3
+                            Properties:
+                              Default: =""
+                              Placeholder: ="Svenska, t.ex. huset"
+                              Height: =40
+                              FillPortions: =1
+                        - btnLaggTill:
+                            Control: ModernButton@1.0.0
+                            Properties:
+                              Text: ="Lägg till"
+                              OnSelect: |-
+                                =If(
+                                    !IsBlank(Trim(txtNyMal.Text)),
+                                    Collect(
+                                        colLista,
+                                        {
+                                            Nr: Coalesce(Max(colLista, Nr), 0) + 1,
+                                            Mal: Trim(txtNyMal.Text),
+                                            Svenska: Trim(txtNySv.Text),
+                                            Genus: Coalesce(LookUp(GenusArtiklar, Sprak = varGrupp.Sprak && Artikel = Lower(First(Split(Trim(txtNyMal.Text), " ")).Value), Genus), ""),
+                                            BankID: 0
+                                        }
+                                    );
+                                    Reset(txtNyMal);
+                                    Reset(txtNySv)
+                                )
+                              Appearance: =ButtonAppearance.Primary
+                              BasePaletteColor: =Tema.Primar
+                              Height: =40
+                              Icon: ="Add"
+                              IconStyle: =IconStyle.Filled
+                              Width: =130
+                  - txtKlistra:
+                      Control: ModernTextInput@1.1.3
+                      Properties:
+                        Default: =""
+                        Placeholder: |-
+                          ="…eller klistra in många på en gång: en glosa per rad, tabb (eller ; eller -) mellan orden"
+                        Height: =80
+                        Type: =TextInputType.Multiline
+                        LayoutMinHeight: =80
+                  - conLiKlistraKnappar:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutGap: =8
+                        Fill: =RGBA(0, 0, 0, 0)
+                        DropShadow: =DropShadow.None
+                        Height: =40
+                        LayoutMinHeight: =40
+                        LayoutMaxHeight: =40
+                      Children:
+                        - btnTolka:
+                            Control: ModernButton@1.0.0
+                            Properties:
+                              Text: ="Lägg till raderna"
+                              OnSelect: |-
+                                =With(
+                                    {
+                                        rader: Filter(
+                                            Split(Substitute(txtKlistra.Text, Char(13), ""), Char(10)),
+                                            !IsBlank(Trim(Value))
+                                        ),
+                                        start: Coalesce(Max(colLista, Nr), 0)
+                                    },
+                                    Collect(
+                                        colLista,
+                                        ForAll(
+                                            Sequence(CountRows(rader)) As n,
+                                            With(
+                                                { rad: Index(rader, n.Value).Value },
+                                                With(
+                                                    {
+                                                        delar: If(
+                                                            !IsBlank(Find(Char(9), rad)), Split(rad, Char(9)),
+                                                            !IsBlank(Find(";", rad)), Split(rad, ";"),
+                                                            !IsBlank(Find(" - ", rad)), Split(rad, " - "),
+                                                            !IsBlank(Find(" = ", rad)), Split(rad, " = "),
+                                                            Split(rad, Char(9))
+                                                        )
+                                                    },
+                                                    With(
+                                                        {
+                                                            mal: Trim(First(delar).Value),
+                                                            sv: If(CountRows(delar) > 1, Trim(Last(delar).Value), "")
+                                                        },
+                                                        {
+                                                            Nr: start + n.Value,
+                                                            Mal: mal,
+                                                            Svenska: sv,
+                                                            Genus: Coalesce(LookUp(GenusArtiklar, Sprak = varGrupp.Sprak && Artikel = Lower(First(Split(Trim(mal), " ")).Value), Genus), ""),
+                                                            BankID: 0
+                                                        }
+                                                    )
+                                                )
+                                            )
+                                        )
+                                    )
+                                );
+                                Reset(txtKlistra)
+                              Appearance: =ButtonAppearance.Secondary
+                              BasePaletteColor: =Tema.Primar
+                              Height: =40
+                              FillPortions: =1
+                        - btnByt:
+                            Control: ModernButton@1.0.0
+                            Properties:
+                              Text: ="⇄ Byt plats på språken (nya rader)"
+                              OnSelect: |-
+                                =ClearCollect(colListaTmp, Filter(colLista, BankID = 0));
+                                ForAll(
+                                    colListaTmp As r,
+                                    Patch(
+                                        colLista,
+                                        LookUp(colLista, Nr = r.Nr),
+                                        { Mal: r.Svenska, Svenska: r.Mal, Genus: Coalesce(LookUp(GenusArtiklar, Sprak = varGrupp.Sprak && Artikel = Lower(First(Split(Trim(r.Svenska), " ")).Value), Genus), "") }
+                                    )
+                                );
+                                Clear(colListaTmp)
+                              Appearance: =ButtonAppearance.Secondary
+                              BasePaletteColor: =Tema.Primar
+                              Height: =40
+                              FillPortions: =1
+                  - conLiValdaRubrik:
+                      Control: GroupContainer@1.5.0
+                      Variant: AutoLayout
+                      Properties:
+                        LayoutDirection: =LayoutDirection.Horizontal
+                        LayoutAlignItems: =LayoutAlignItems.Stretch
+                        LayoutGap: =8
+                        Fill: =RGBA(0, 0, 0, 0)
+                        DropShadow: =DropShadow.None
+                        Height: =40
+                        LayoutMinHeight: =40
+                        LayoutMaxHeight: =40
+                      Children:
+                        - txtLiValda:
+                            Control: ModernText@1.0.0
+                            Properties:
+                              Text: ="Glosor i listan (" & CountRows(colLista) & ")"
+                              Size: =14
+                              Color: =Tema.Brodtext
+                              Height: =30
+                              FontWeight: =FontWeight.Semibold
+                              FillPortions: =1
+                        - btnTomLista:
+                            Control: ModernButton@1.0.0
+                            Properties:
+                              Text: ="Töm"
+                              OnSelect: =Clear(colLista)
+                              Appearance: =ButtonAppearance.Secondary
+                              BasePaletteColor: =Tema.Primar
+                              Height: =40
+                              Width: =90
+                  - txtLiValdaInfo:
+                      Control: ModernText@1.0.0
+                      Properties:
+                        Text: ="Det här är listans egna kopior. Ändringar här påverkar inte kapitlets glosor eller andra listor."
+                        Size: =10
+                        Color: =Tema.TextDampad
+                        Height: =22
+                        AutoHeight: =true
+                  - galLista:
+                      Control: Gallery@2.15.0
+                      Variant: BrowseLayout_Vertical_TwoTextOneImageVariant_ver5.0
+                      Properties:
+                        Items: =colLista
+                        TemplateSize: =44
+                        TemplatePadding: =0
+                        FillPortions: =1
+                        LayoutMinHeight: =200
+                        Fill: =RGBA(0, 0, 0, 0)
+                        BorderThickness: =0
+                        ShowScrollbar: =true
+                      Children:
+                        - txtRadMal:
+                            Control: ModernTextInput@1.1.3
+                            Properties:
+                              Default: =ThisItem.Mal
+                              Placeholder: =""
+                              Height: =36
+                              Color: =Switch(ThisItem.Genus, "f", Tema.GenusF, "m", Tema.GenusM, "n", Tema.GenusN, Tema.Brodtext)
+                              OnChange: |-
+                                =Patch(colLista, LookUp(colLista, Nr = ThisItem.Nr), { Mal: Self.Text })
+                              X: =4
+                              Y: =4
+                              Width: =(Parent.TemplateWidth - 140) / 2
+                        - txtRadSv:
+                            Control: ModernTextInput@1.1.3
+                            Properties:
+                              Default: =ThisItem.Svenska
+                              Placeholder: =""
+                              Height: =36
+                              OnChange: |-
+                                =Patch(colLista, LookUp(colLista, Nr = ThisItem.Nr), { Svenska: Self.Text })
+                              X: =8 + (Parent.TemplateWidth - 140) / 2
+                              Y: =4
+                              Width: =(Parent.TemplateWidth - 140) / 2
+                        - btnRadGenus:
+                            Control: ModernButton@1.0.0
+                            Properties:
+                              Text: =Switch(ThisItem.Genus, "m", "mask.", "f", "fem.", "n", "neutr.", "genus")
+                              OnSelect: |-
+                                =Patch(colLista, LookUp(colLista, Nr = ThisItem.Nr), { Genus: Switch(ThisItem.Genus, "m", "f", "f", "n", "n", "", "m") })
+                              Appearance: =If(IsBlank(ThisItem.Genus), ButtonAppearance.Secondary, ButtonAppearance.Primary)
+                              BasePaletteColor: =Switch(ThisItem.Genus, "f", Tema.GenusF, "m", Tema.GenusM, "n", Tema.GenusN, Tema.Primar)
+                              Height: =30
+                              Width: =78
+                              X: =Parent.TemplateWidth - 124
+                              Y: =7
+                        - btnRadTaBort:
+                            Control: ModernButton@1.0.0
+                            Properties:
+                              OnSelect: =Remove(colLista, LookUp(colLista, Nr = ThisItem.Nr))
+                              Appearance: =ButtonAppearance.Subtle
+                              BasePaletteColor: =Tema.Primar
+                              Height: =30
+                              Width: =38
+                              Text: ="✕"
+                              X: =Parent.TemplateWidth - 42
+                              Y: =7
+                        - rectRadLinje:
+                            Control: Rectangle@2.3.0
+                            Properties:
+                              X: =0
+                              Y: =Parent.TemplateHeight - 1
+                              Width: =Parent.TemplateWidth
+                              Height: =1
+                              Fill: =Tema.Linje
+                  - txtListVarning:
+                      Control: ModernText@1.0.0
+                      Properties:
+                        Text: =If(CountRows(Filter(colLista, IsBlank(Trim(Svenska)) || IsBlank(Trim(Mal)))) > 0, "Någon rad saknar ord.", IsBlank(Trim(txtListNamn.Text)), "Skriv ett namn på listan.", "")
+                        Size: =11
+                        Color: =Tema.Fel
+                        Height: =22
+                  - btnSparaLista:
+                      Control: ModernButton@1.0.0
+                      Properties:
+                        Text: =If(IsBlank(varLista), "Spara gloslistan", "Spara ändringar")
+                        OnSelect: |-
+                          =With(
+                              {
+                                  bok: Coalesce(cmbBok.Selected.ID, 0),
+                                  kap: Coalesce(cmbKapitel.Selected.ID, 0)
+                              },
+                              // 1. Nya glosor (inte hämtade ur kapitlet) sparas också i kapitlets glosbank,
+                              //    så att nästa lärare som väljer kapitlet hittar dem. Finns glosan redan där återanvänds den.
+                              If(
+                                  kap > 0,
+                                  ClearCollect(colListaNya, Filter(colLista, BankID = 0));
+                                  ForAll(
+                                      colListaNya As r,
+                                      With(
+                                          { fanns: LookUp(glosor_glosor, KapitelID = kap && Title = Trim(r.Mal) && Svenska = Trim(r.Svenska)) },
+                                          Patch(
+                                              colLista,
+                                              LookUp(colLista, Nr = r.Nr),
+                                              {
+                                                  BankID: If(
+                                                      IsBlank(fanns.ID),
+                                                      Patch(
+                                                          glosor_glosor,
+                                                          Defaults(glosor_glosor),
+                                                          {
+                                                              Title: Trim(r.Mal),
+                                                              Svenska: Trim(r.Svenska),
+                                                              Genus: r.Genus,
+                                                              Sprak: varGrupp.Sprak,
+                                                              BokID: bok,
+                                                              KapitelID: kap,
+                                                              SkapadAv: User().FullName,
+                                                              SkapadAvEpost: MinEpost
+                                                          }
+                                                      ).ID,
+                                                      fanns.ID
+                                                  )
+                                              }
+                                          )
+                                      )
+                                  );
+                                  Clear(colListaNya)
+                              );
+                              // 2. Själva listan. Glosorna kopieras in som text (JSON) – ändringar i glosbanken påverkar inte listan.
+                              With(
+                                  {
+                                      falt: {
+                                          Title: Trim(txtListNamn.Text),
+                                          Beskrivning: Trim(txtListBeskr.Text),
+                                          GruppID: varGrupp.ID,
+                                          Sprak: varGrupp.Sprak,
+                                          BokID: bok,
+                                          KapitelID: kap,
+                                          Aktiv: chkListAktiv.Checked,
+                                          Glosor: JSON(
+                                              ForAll(colLista As r, { m: Trim(r.Mal), s: Trim(r.Svenska), g: r.Genus, b: r.BankID }),
+                                              JSONFormat.Compact
+                                          )
+                                      }
+                                  },
+                                  With(
+                                      {
+                                          sparad: If(
+                                              IsBlank(varLista),
+                                              Patch(glosor_gloslistor, Defaults(glosor_gloslistor), falt, { LarareNamn: User().FullName, LarareEpost: MinEpost }),
+                                              Patch(glosor_gloslistor, LookUp(glosor_gloslistor, ID = varLista.ID), falt)
+                                          )
+                                      },
+                                      If(
+                                          IsBlank(sparad.ID),
+                                          Notify("Något gick fel: " & First(Errors(glosor_gloslistor)).Message, NotificationType.Error),
+                                          Set(varLista, sparad);
+                                          Notify("Gloslistan är sparad.", NotificationType.Success);
+                                          Navigate(scrGrupp, ScreenTransition.None)
+                                      )
+                                  )
+                              )
+                          )
+                        Appearance: =ButtonAppearance.Primary
+                        BasePaletteColor: =Tema.Primar
+                        Height: =48
+                        Icon: ="Save"
+                        IconStyle: =IconStyle.Filled
+                        LayoutMinHeight: =48
+                        DisplayMode: =If(CountRows(colLista) > 0 && IsBlank(txtListVarning.Text), DisplayMode.Edit, DisplayMode.Disabled)

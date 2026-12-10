@@ -1,21 +1,38 @@
 # 2. Power Automate-flödet (API:t till webbsidan)
 
 Webbsidan anropar **ett** flöde med `POST` och JSON. Flödet läser SharePoint med *din* anslutning och svarar med JSON.
-Eleverna loggar alltså inte in, och de kommer bara åt det flödet lämnar ut: aktiva gloslistor och glosor.
+Eleverna loggar alltså inte in. De kommer bara åt det flödet lämnar ut: grupper och deras gloslistor.
 
-> Triggern *När en HTTP-begäran tas emot* kräver en Premium-licens för Power Automate (du har redan ett sådant flöde till den gamla sidan).
+> Triggern *När en HTTP-begäran tas emot* kräver en Premium-licens för Power Automate.
+
+## Enklast: importera färdigt paket
+
+Jag har byggt om ditt exporterade flöde (`glosor_API_grupper.zip`). Ladda inte upp paketet på GitHub, för det innehåller webbplatsens adress.
+
+1. *Power Automate → Mina flöden → Importera → Importera paket (äldre)* → välj zip-filen.
+2. Under **Importinställningar** för flödet: välj **Uppdatera** (*Update*) och välj ditt befintliga flöde `glosor_API`.
+   Då behåller flödet sin URL och webbsidan behöver inte ändras.
+   (Väljer du *Skapa som ny* får flödet en ny URL. Skicka den till mig eller lägg in den i [`js/config.js`](../js/config.js).)
+3. Välj din SharePoint-anslutning under *Relaterade resurser* och klicka på **Importera**.
+4. Öppna flödet och kontrollera de tre åtgärderna som läser **`glosor_grupper`** (*Hamta_grupper* och *Hamta_grupp*).
+   I paketet står listans namn. Om åtgärden visar ett fel: välj `glosor_grupper` i rullistan *Listnamn* och spara.
+5. Kontrollera att flödet är **aktiverat**.
 
 ## API:t
 
 | Anrop (body) | Svar |
 | --- | --- |
-| `{"action": "listor"}` | `{"listor": [{"id": 5, "titel": "Kapitel 3", "beskrivning": "", "larare": "Anna Andersson", "sprak": "es", "glosaIds": "12;15;19"}]}` |
-| `{"action": "glosor", "ids": [12, 15, 19]}` | `{"glosor": [{"id": 12, "mal": "la casa", "sv": "huset", "genus": "f", "sprak": "es"}]}` |
+| `{"action": "grupper"}` | Alla **aktiva** grupper: `{"grupper": [{"id": 4, "namn": "8B spanska", "skolaId": 12, "skola": "Västra skolan", "sprak": "es", "aktiv": true}]}` |
+| `{"action": "grupp", "id": 4}` | En grupp med **alla** dess listor, även dolda: `{"grupp": {…}, "listor": [lista, …]}`. Finns inte gruppen blir `grupp` = `null` |
+| `{"action": "listor", "ids": [7, 9]}` | Vissa listor (för elevens sparade listor och `?lista=`-länkar): `{"listor": [lista, …]}`. Högst 100 ID |
 
-## Bygg flödet
+`lista` = `{"id": 7, "titel": "Kapitel 3", "beskrivning": "", "aktiv": true, "sprak": "es", "gruppId": 4, "glosor": "[{\"m\":\"la casa\",\"s\":\"huset\",\"g\":\"f\",\"b\":12}]"}`
 
-Skapa ett **Direktflöde (Instant cloud flow)** med triggern **När en HTTP-begäran tas emot** (*When an HTTP request is received*).
-Byt namn på åtgärderna **exakt** som i fetstilen nedan (klicka på åtgärdens rubrik). Uttrycken refererar till namnen.
+`glosor` skickas som text, precis som den ligger i SharePoint. Webbsidan tolkar den.
+
+## Så är flödet byggt
+
+Om du hellre bygger för hand, eller vill förstå paketet. Åtgärdernas namn används i uttrycken, så de måste stämma.
 
 ### Trigger: När en HTTP-begäran tas emot
 
@@ -28,99 +45,68 @@ Byt namn på åtgärderna **exakt** som i fetstilen nedan (klicka på åtgärden
   "type": "object",
   "properties": {
     "action": { "type": "string" },
+    "id": { "type": "integer" },
     "ids": { "type": "array", "items": { "type": "integer" } }
   }
 }
 ```
 
-### Växel (Switch): **Vaxel**
+### Växel (Switch): **Vaxel**, på uttrycket `triggerBody()?['action']`
 
-- **På:** uttrycket `triggerBody()?['action']`
+Alla **Svar**-åtgärder har statuskod `200` och rubrikerna `Content-Type` = `application/json` och `Access-Control-Allow-Origin` = `*`.
 
-#### Fall 1: Lika med `listor`
+Mappningen för en grupp (**G**) och en lista (**L**), i *Välj*-åtgärderna nedan:
 
-1. **SharePoint → Hämta objekt** (*Get items*), namn: **Hamta_listor**
-   - Webbplats: din webbplats, Lista: `glosor_gloslistor`
-   - Filterfråga: `Aktiv eq 1`
-   - Högsta antal (Top count): `5000`
-2. **Dataåtgärd → Välj** (*Select*), namn: **Valj_listor**
-   - Från: uttrycket `body('Hamta_listor')?['value']`
-   - Mappa (nyckel → värde, alla värden är uttryck):
+| G: nyckel | värde (uttryck) | | L: nyckel | värde (uttryck) |
+| --- | --- | --- | --- | --- |
+| `id` | `item()?['ID']` | | `id` | `item()?['ID']` |
+| `namn` | `item()?['Title']` | | `titel` | `item()?['Title']` |
+| `skolaId` | `item()?['SkolaID']` | | `beskrivning` | `item()?['Beskrivning']` |
+| `skola` | `item()?['SkolaNamn']` | | `aktiv` | `item()?['Aktiv']` |
+| `sprak` | `item()?['Sprak']` | | `sprak` | `item()?['Sprak']` |
+| `aktiv` | `item()?['Aktiv']` | | `gruppId` | `item()?['GruppID']` |
+| | | | `glosor` | `item()?['Glosor']` |
 
-     | Nyckel | Värde (uttryck) |
-     | --- | --- |
-     | `id` | `item()?['ID']` |
-     | `titel` | `item()?['Title']` |
-     | `beskrivning` | `item()?['Beskrivning']` |
-     | `larare` | `item()?['LarareNamn']` |
-     | `sprak` | `item()?['Sprak']` |
-     | `glosaIds` | `item()?['GlosaIDs']` |
+#### Fall `grupper`
 
-3. **Begäran → Svar** (*Response*), namn: **Svar_listor**
-   - Statuskod: `200`
-   - Rubriker: `Content-Type` = `application/json` och `Access-Control-Allow-Origin` = `*`
-   - Brödtext: uttrycket `setProperty(json('{}'), 'listor', body('Valj_listor'))`
+1. **SharePoint → Hämta objekt**, **Hamta_grupper**: lista `glosor_grupper`, filterfråga `Aktiv eq 1`, högsta antal `5000`.
+2. **Välj**, **Valj_grupper**: från `body('Hamta_grupper')?['value']`, mappning **G**.
+3. **Svar**, **Svar_grupper**: brödtext `{"grupper": @{body('Valj_grupper')}}`.
 
-#### Fall 2: Lika med `glosor`
+#### Fall `grupp`
 
-Flödet hämtar bara de glosor som efterfrågas, med ett filter på ID. Webbsidan skickar högst 30 ID per anrop
-(flera anrop parallellt om listan är längre). Det fungerar lika snabbt oavsett hur många glosor som finns i SharePoint,
-eftersom ID alltid är indexerat. Någon gräns på 5 000 glosor finns alltså inte.
+1. **Hamta_grupp**: lista `glosor_grupper`, filterfråga `ID eq @{int(coalesce(triggerBody()?['id'], 0))}`, högsta antal `1`.
+2. **Valj_grupp**: från `body('Hamta_grupp')?['value']`, mappning **G**.
+3. **Hamta_gruppens_listor** (parallellt med 1–2): lista `glosor_gloslistor`, filterfråga `GruppID eq @{int(coalesce(triggerBody()?['id'], 0))}`, högsta antal `5000`.
+4. **Valj_gruppens_listor**: från `body('Hamta_gruppens_listor')?['value']`, mappning **L**.
+5. **Svar_grupp** (efter både 2 och 4): brödtext `{"grupp": @{first(body('Valj_grupp'))}, "listor": @{body('Valj_gruppens_listor')}}`.
 
-1. **Dataåtgärd → Välj** (*Select*), namn: **Valj_filter**
-   - Från: `take(coalesce(triggerBody()?['ids'], json('[]')), 100)`
-   - Växla till textläge (ikonen till höger om *Mappa*) och skriv uttrycket `concat('ID eq ', string(item()))`
-   - Resultat: `["ID eq 12", "ID eq 15", …]`
-2. **SharePoint → Hämta objekt**, namn: **Hamta_glosor**
-   - Lista: `glosor_glosor`
-   - Filterfråga, som uttryck: `if(empty(body('Valj_filter')), 'ID eq 0', join(body('Valj_filter'), ' or '))`
-   - Högsta antal: `100`. Ingen sidnumrering behövs.
-3. **Dataåtgärd → Välj**, namn: **Valj_glosor**
-   - Från: `body('Hamta_glosor')?['value']`
-   - Mappa:
+#### Fall `listor`
 
-     | Nyckel | Värde (uttryck) |
-     | --- | --- |
-     | `id` | `item()?['ID']` |
-     | `mal` | `item()?['Title']` |
-     | `sv` | `item()?['Svenska']` |
-     | `genus` | `item()?['Genus']` |
-     | `sprak` | `item()?['Sprak']` |
-
-4. **Svar**, namn: **Svar_glosor**
-   - Statuskod `200`, samma rubriker som ovan
-   - Brödtext: `setProperty(json('{}'), 'glosor', body('Valj_glosor'))`
+1. **Välj**, **Valj_filter**: från `take(coalesce(triggerBody()?['ids'], json('[]')), 100)`.
+   Växla till textläge och skriv uttrycket `concat('ID eq ', string(item()))`.
+2. **Hamta_listor**: lista `glosor_gloslistor`, filterfråga (uttryck) `if(empty(body('Valj_filter')), 'ID eq 0', join(body('Valj_filter'), ' or '))`, högsta antal `100`.
+3. **Valj_listor**: från `body('Hamta_listor')?['value']`, mappning **L**.
+4. **Svar_listor**: brödtext `{"listor": @{body('Valj_listor')}}`.
 
 #### Standard (Default)
 
-**Svar** med statuskod `400` och brödtext `{"fel": "Okänd action"}`.
-
-### Spara och koppla till webbsidan
-
-1. Spara flödet. Kopiera **HTTP-URL:en** från triggern.
-2. Klistra in den i [`js/config.js`](../js/config.js):
-
-   ```js
-   export default {
-     apiUrl: "https://…/triggers/manual/paths/invoke?api-version=1&sp=…&sv=1.0&sig=…",
-   };
-   ```
-
-3. Committa och pusha. Sidan lämnar demoläget när `apiUrl` är ifylld.
+**Svar** med statuskod `400` och brödtext `{"fel": "Okänd action. Använd grupper, grupp eller listor."}`.
 
 ## Testa
 
 ```bash
-curl -s -X POST -H "Content-Type: application/json" -d '{"action":"listor"}' "DIN_FLÖDES_URL"
+curl -s -X POST -H "Content-Type: application/json" -d '{"action":"grupper"}' "DIN_FLÖDES_URL"
 ```
 
 ```bash
-curl -s -X POST -H "Content-Type: application/json" -d '{"action":"glosor","ids":[1,2,3]}' "DIN_FLÖDES_URL"
+curl -s -X POST -H "Content-Type: application/json" -d '{"action":"grupp","id":1}' "DIN_FLÖDES_URL"
 ```
 
 ## Bra att veta
 
-- **Säkerhet:** URL:en innehåller en nyckel (`sig=`) och syns i webbsidans kod. Den som har den kan läsa aktiva gloslistor och glosor, men inget annat. `LarareEpost` och `SkapadAvEpost` skickas aldrig ut.
-- **Fart och storlek:** *glosor* gör ett litet anrop till SharePoint per 30 glosor, så det skalar till hela kommunen.
-  *listor* hämtar alla aktiva gloslistor (högst 5 000). Dölj gamla listor i appen, så räcker det länge.
-- **Den gamla sidan** använde ett annat flöde med `{"skola": …, "kurs": …}`. Det kan stängas av när det här fungerar.
+- **Säkerhet:** URL:en innehåller en nyckel (`sig=`) och syns i webbsidans kod. Den som har den kan läsa grupper och gloslistor, men inget annat.
+  Lärarnas e-post (`LarareEpost`, `glosor_gruppagare`) skickas aldrig ut.
+- **Fart och storlek:** varje anrop läser bara det som behövs, med indexerade filter (`Aktiv`, `GruppID`, `ID`).
+  *grupper* hämtar alla aktiva grupper i kommunen (högst 5 000). Arkivera gamla grupper i appen vid läsårsslut, så räcker det länge.
+- **Glosbanken** (`glosor_glosor`, `glosor_bocker`, `glosor_kapitel`) läses inte av flödet. Den används bara i lärarappen.
