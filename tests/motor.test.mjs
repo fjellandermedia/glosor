@@ -6,6 +6,7 @@ import {
   alternativ,
   ledtrad,
   maxLedtradar,
+  nastaLedtrad,
   fordelaJamnt,
   Repetition,
   schemalagg,
@@ -46,6 +47,27 @@ test("ledtrådar: högst halva ordet, mellanslag följer med", () => {
   assert.equal(ledtrad("la casa", 3), "la c");
   assert.equal(maxLedtradar("dog"), 1);
   assert.equal(ledtrad("x", 0), "");
+});
+
+test("ledtråd: artikeln är gratis och räknas inte", () => {
+  assert.equal(maxLedtradar("le chat", "fr"), 2);
+  assert.equal(ledtrad("le chat", 1, "fr"), "le c");
+  assert.equal(ledtrad("l'homme", 1, "fr"), "l'h");
+  assert.equal(ledtrad("der Hund", 2, "de"), "der Hu");
+  assert.equal(maxLedtradar("la", "es"), 1); // ensamt ord är ingen artikel
+});
+
+test("ledtråd: bygger vidare på det eleven skrivit", () => {
+  assert.equal(nastaLedtrad("le chat", "", "fr"), "le c");
+  assert.equal(nastaLedtrad("le chat", "le c", "fr"), "le ch");
+  assert.equal(nastaLedtrad("le chat", "le ch", "fr"), null); // halva ordet visat
+  assert.equal(nastaLedtrad("le chat", "c", "fr"), "le ch"); // saknad artikel läggs till
+  assert.equal(nastaLedtrad("der Hund", "die H", "de"), "der Hu"); // fel artikel rättas gratis
+  assert.equal(nastaLedtrad("la mariposa", "la mxx", "es"), "la mar"); // rättar lika många som var fel
+  assert.equal(nastaLedtrad("la casa", "La c", "es"), "la ca");
+  assert.equal(nastaLedtrad("le chat", "le chien", "fr"), null); // fler bokstäver än ledtråden kan ge
+  assert.equal(nastaLedtrad("dog", "x", "en"), "d");
+  assert.equal(nastaLedtrad("a", "", "en"), null);
 });
 
 test("introduktion: grupper om fem och utfyllnad med svåra ord", () => {

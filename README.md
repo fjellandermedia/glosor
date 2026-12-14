@@ -43,7 +43,7 @@ Varje glosa sparas så fort den är klar i repetitionen, så ett avbrutet pass b
 
 1. **Introduktion** av nya ord i grupper om fem, med *Introduktion: fas 2 av 4* och en stapel:
    - **Matcha:** para ihop målspråk (i genusfärg) med svenska.
-   - **Skriv:** svenska visas, eleven skriver på målspråket. *Ledtråd* visar en bokstav i taget, högst halva ordet.
+   - **Skriv:** svenska visas, eleven skriver på målspråket. *Ledtråd* bygger vidare på det eleven skrivit: stämmer allt fylls en bokstav på, annars rättas lika många bokstäver som var fel. Artikeln (le, der, el …) ges gratis och räknas inte, och ledtråden ger högst halva ordet. *Jag vet inte* visar rätt svar direkt (räknas som fel) och eleven skriver av ordet. Vid fel svar visas både rätt svar och vad eleven skrev.
      Vid fel visas rätt svar (i genusfärg) och eleven skriver av det tills det blir rätt.
    - **Repetera:** ord som inte satt direkt skrivs en gång till.
    - Sista gruppen fylls ut till fem med ord som eleven redan gjort fel på.

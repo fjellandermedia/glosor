@@ -74,25 +74,99 @@ export function ratta(svar, mal) {
 
 const ARBOKSTAV = (t) => t.trim() !== "";
 
-// Högst halva ordet (räknat i bokstäver, inte mellanslag) får visas.
-export function maxLedtradar(mal) {
-  const tecken = [...visningsform(mal)].filter(ARBOKSTAV).length;
+// Artiklar som ledtråden ger gratis och som inte räknas som bokstäver.
+// "le chat" ger alltså "le c" som första ledtråd.
+const ARTIKLAR = {
+  es: ["el", "la", "los", "las", "un", "una", "unos", "unas"],
+  fr: ["le", "la", "les", "l'", "un", "une", "des"],
+  de: ["der", "die", "das", "ein", "eine"],
+  it: ["il", "lo", "la", "i", "gli", "le", "l'", "un", "uno", "una", "un'"],
+  pt: ["o", "a", "os", "as", "um", "uma"],
+  en: ["the", "a", "an"],
+};
+
+const enhetlig = (s) => String(s ?? "").normalize("NFC").replace(/[’‘`´]/g, "'");
+
+// Längden (i tecken) på artikeln i början av texten, inklusive mellanslaget efter.
+// Ger 0 om texten inte börjar med en artikel eller om inget ord följer efter den.
+function artikelI(text, sprak) {
+  const lista = ARTIKLAR[String(sprak ?? "").trim().toLowerCase()];
+  if (!lista) return 0;
+  const tecken = [...enhetlig(text)];
+  const liten = tecken.join("").toLowerCase();
+  for (const a of lista) {
+    if (!liten.startsWith(a)) continue;
+    const n = [...a].length;
+    const efter = tecken.slice(n);
+    if (a.endsWith("'")) {
+      if (efter.length > 0 && ARBOKSTAV(efter[0])) return n;
+    } else if (efter[0] === " " && efter.slice(1).some(ARBOKSTAV)) {
+      return n + 1;
+    }
+  }
+  return 0;
+}
+
+export function artikelLangd(mal, sprak) {
+  return artikelI(visningsform(mal), sprak);
+}
+
+// Högst halva ordet (räknat i bokstäver efter artikeln, inte mellanslag) får visas.
+export function maxLedtradar(mal, sprak) {
+  const tecken = [...enhetlig(visningsform(mal))].slice(artikelLangd(mal, sprak)).filter(ARBOKSTAV).length;
   return Math.floor(tecken / 2);
 }
 
-// De första n bokstäverna. Mellanslag före nästa bokstav tas med automatiskt.
-export function ledtrad(mal, n) {
-  const tecken = [...visningsform(mal)];
-  let ut = "";
+// Artikeln plus de första n bokstäverna. Mellanslag före nästa bokstav tas med automatiskt.
+export function ledtrad(mal, n, sprak) {
+  if (n <= 0) return "";
+  const tecken = [...enhetlig(visningsform(mal))];
+  const a = artikelLangd(mal, sprak);
+  let ut = tecken.slice(0, a).join("");
   let bokstaver = 0;
-  for (const t of tecken) {
+  for (const t of tecken.slice(a)) {
     if (ARBOKSTAV(t)) {
       if (bokstaver >= n) break;
       bokstaver++;
     }
     ut += t;
   }
-  return n > 0 ? ut : "";
+  return ut;
+}
+
+// Nästa ledtråd utifrån det eleven redan skrivit. Det som stämmer behålls.
+// Är allt rätt fylls en bokstav på, annars rättas lika många bokstäver som var fel.
+// Ger null om ledtråden inte kan ge mer, t.ex. när eleven redan skrivit fler bokstäver än halva ordet.
+export function nastaLedtrad(mal, skrivet, sprak) {
+  const max = maxLedtradar(mal, sprak);
+  if (max === 0) return null;
+  const facit = [...enhetlig(visningsform(mal))];
+  const a = artikelLangd(mal, sprak);
+  const artikel = facit.slice(0, a);
+  let s = [...enhetlig(skrivet).replace(/^\s+/, "")];
+  if (a > 0) {
+    // Artikeln rättas gratis: fel artikel byts ut och saknad artikel läggs till.
+    const egen = artikelI(s.join("") + (s.length && s.at(-1) === " " ? "x" : ""), sprak);
+    const borjanAvArtikel = artikel.join("").toLowerCase().startsWith(s.join("").toLowerCase());
+    if (egen > 0) s = [...artikel, ...s.slice(egen)];
+    else if (!borjanAvArtikel) s = [...artikel, ...s];
+  }
+  const delar = s.slice(Math.min(a, s.length));
+  const skrivnaBokstaver = delar.filter(ARBOKSTAV).length;
+  if (skrivnaBokstaver > max) return null;
+
+  // Hur långt stämmer det skrivna? Första tecknet får ha fel versal (mobilen gör ofta stor bokstav).
+  let p = 0;
+  while (p < s.length && p < facit.length) {
+    const ok = s[p] === facit[p] || (p === 0 && s[p].toLowerCase() === facit[p].toLowerCase());
+    if (!ok) break;
+    p++;
+  }
+  const rattBokstaver = facit.slice(Math.min(a, p), p).filter(ARBOKSTAV).length;
+  const felBokstaver = s.slice(Math.max(a, p)).filter(ARBOKSTAV).length;
+  const n = Math.min(max, rattBokstaver + Math.max(1, felBokstaver));
+  const ut = ledtrad(mal, n, sprak);
+  return ut === s.join("") || (felBokstaver === 0 && n <= rattBokstaver) ? null : ut;
 }
 
 // ---------- Introduktionsdelen ----------

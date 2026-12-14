@@ -597,6 +597,42 @@ details.grupp > summary {
   padding: 10px;
 }
 
+.facit-skrivet {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.95rem;
+  color: var(--dampad);
+}
+
+.skrivet {
+  color: var(--fel);
+  font-weight: 600;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.vet-inte {
+  display: block;
+  margin: 10px auto 0;
+  padding: 6px 12px;
+  background: none;
+  border: none;
+  color: var(--dampad);
+  font: inherit;
+  font-size: 0.95rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.vet-inte:hover {
+  color: var(--accent);
+}
+
+.vet-inte[hidden] {
+  display: none;
+}
+
 .facit-etikett,
 .facit-uppmaning {
   display: block;

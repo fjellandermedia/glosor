@@ -802,7 +802,6 @@ function genusForklaring(genus) {
 function skrivFraga(P, id, { huvud, rubrik, extra }, klar) {
   const g = P.ord.get(id);
   const kod = sprakKod(g.sprak);
-  const max = M.maxLedtradar(g.mal);
   const res = { forsok: 0, fel: 0, ledtradar: 0, forstaRatt: null };
   let lage = "fraga"; // fraga | skrivAv | klar
   let fardig = false;
@@ -820,21 +819,25 @@ function skrivFraga(P, id, { huvud, rubrik, extra }, klar) {
   });
   const feedback = h("div", { class: "feedback", "aria-live": "polite" });
   const facit = h("div", { class: "facit", hidden: true });
-  const ledtradKnapp = h("button", { type: "button", class: "knapp sekundar", disabled: max === 0 }, "Ledtråd");
+  const ledtradKnapp = h("button", { type: "button", class: "knapp sekundar" }, "Ledtråd");
   const svaraKnapp = h("button", { type: "submit", class: "knapp" }, "Svara");
+  const vetInteKnapp = h("button", { type: "button", class: "vet-inte" }, "Jag vet inte");
   const tecken = SPRAK[kod]?.tecken ?? [];
 
+  // Ledtråden utgår från det eleven redan skrivit och går inte att använda
+  // när eleven skrivit fler bokstäver än ledtråden kan ge.
   const uppdateraLedtrad = () => {
-    const kvar = max - res.ledtradar;
-    ledtradKnapp.textContent = max === 0 ? "Ledtråd" : `Ledtråd (${kvar} kvar)`;
-    ledtradKnapp.disabled = kvar <= 0 || lage !== "fraga";
+    ledtradKnapp.disabled = lage !== "fraga" || M.nastaLedtrad(g.mal, input.value, kod) === null;
+    vetInteKnapp.hidden = lage !== "fraga";
   };
+  input.addEventListener("input", uppdateraLedtrad);
   uppdateraLedtrad();
 
   ledtradKnapp.onclick = () => {
-    if (res.ledtradar >= max || lage !== "fraga") return;
+    if (lage !== "fraga") return;
+    const text = M.nastaLedtrad(g.mal, input.value, kod);
+    if (text === null) return uppdateraLedtrad();
     res.ledtradar++;
-    const text = M.ledtrad(g.mal, res.ledtradar);
     input.value = text;
     feedback.className = "feedback info";
     feedback.textContent = `Ledtråd: ${text}…`;
@@ -842,6 +845,32 @@ function skrivFraga(P, id, { huvud, rubrik, extra }, klar) {
     input.focus();
     input.setSelectionRange(text.length, text.length);
   };
+
+  // Visar rätt svar direkt. Räknas som ett fel, och sedan skriver eleven av ordet.
+  vetInteKnapp.onclick = () => {
+    if (lage !== "fraga") return;
+    res.forsok++;
+    res.fel++;
+    res.forstaRatt = false;
+    visaFacit(null);
+    feedback.className = "feedback info";
+    feedback.textContent = "Ingen fara – skriv av ordet så lär du dig det.";
+    input.focus();
+  };
+
+  // Rätt svar ovanför rutan, och vad eleven själv skrev om det fanns något.
+  function visaFacit(skrivet) {
+    lage = "skrivAv";
+    uppdateraLedtrad();
+    facit.hidden = false;
+    facit.replaceChildren(
+      ...[skrivet && h("span", { class: "facit-skrivet" }, "Du skrev: ", h("span", { class: "skrivet", lang: kod || null }, skrivet))].filter(Boolean),
+      h("span", { class: "facit-etikett" }, "Rätt svar:"),
+      malOrd(g, "stor"),
+      h("span", { class: "facit-uppmaning" }, "Skriv ordet igen."),
+    );
+    input.value = "";
+  }
 
   const fortsatt = () => {
     if (fardig) return;
@@ -888,16 +917,12 @@ function skrivFraga(P, id, { huvud, rubrik, extra }, klar) {
     void input.offsetWidth;
     input.classList.add("skaka");
     if (lage === "fraga") {
-      lage = "skrivAv";
-      uppdateraLedtrad();
+      visaFacit(varde.trim());
       feedback.className = "feedback fel";
       feedback.textContent = r.nastan ? "Nästan! Kolla accenter och stora/små bokstäver." : "Inte riktigt.";
-      facit.hidden = false;
-      facit.replaceChildren(h("span", { class: "facit-etikett" }, "Rätt svar:"), malOrd(g, "stor"), h("span", { class: "facit-uppmaning" }, "Skriv ordet igen."));
-      input.value = "";
     } else {
       feedback.className = "feedback fel";
-      feedback.textContent = "Inte riktigt – skriv av ordet precis som det står.";
+      feedback.replaceChildren("Inte riktigt – du skrev ", h("span", { class: "skrivet", lang: kod || null }, varde.trim()), ". Skriv av ordet precis som det står.");
       input.select();
     }
     input.focus();
@@ -910,6 +935,7 @@ function skrivFraga(P, id, { huvud, rubrik, extra }, klar) {
     input.value = input.value.slice(0, a) + t + input.value.slice(b);
     input.focus();
     input.setSelectionRange(a + t.length, a + t.length);
+    uppdateraLedtrad();
   };
 
   visa(
@@ -933,6 +959,7 @@ function skrivFraga(P, id, { huvud, rubrik, extra }, klar) {
         facit,
         feedback,
         h("div", { class: "knapprad" }, ledtradKnapp, svaraKnapp),
+        vetInteKnapp,
       ),
     ),
   );
