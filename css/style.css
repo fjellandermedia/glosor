@@ -876,3 +876,19 @@ details.grupp > summary {
 .ordlista .sv {
   color: var(--dampad);
 }
+
+/* ---------- Varning om sparande ---------- */
+
+.varning {
+  background: var(--varning-ljus);
+  border: 1px solid var(--varning);
+  margin-bottom: 18px;
+}
+
+.varning strong {
+  color: var(--varning);
+}
+
+.varning p {
+  margin: 6px 0 4px;
+}

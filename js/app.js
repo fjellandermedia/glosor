@@ -92,6 +92,55 @@ function sidhuvud(...hoger) {
   );
 }
 
+// ---------- Varning när framstegen kanske inte sparas ----------
+
+const ua = navigator.userAgent;
+const arIos = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const fristaende = navigator.standalone === true || window.matchMedia?.("(display-mode: standalone)").matches;
+// Inbyggd webbläsare i en annan app (Instagram, Facebook, Snapchat, TikTok, Google-appen, Teams m.fl.).
+// På iPhone/iPad saknar appars webbvyer ordet "Safari" i user agent, till skillnad från Safari, Chrome, Firefox och Edge.
+const iAnnanApp =
+  !fristaende &&
+  (/FBAN|FBAV|Instagram|Snapchat|musical_ly|BytedanceWebview|LinkedInApp|Line\/|MicroMessenger|GSA\/|Teams\//.test(ua) ||
+    (arIos && !/Safari\//.test(ua)));
+let varningStangd = false;
+
+function sparvarning() {
+  if (varningStangd || (lager.fungerar && !iAnnanApp)) return null;
+  const ruta = h("div", { class: "kort varning", role: "status" });
+  const kopiera = h("button", { class: "knapp liten" }, "Kopiera länken");
+  kopiera.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      kopiera.textContent = "Kopierad! Klistra in i Safari";
+    } catch {
+      prompt("Kopiera länken och klistra in den i Safari:", location.href);
+    }
+  };
+  const stang = h("button", { class: "knapp sekundar liten", onclick: () => ((varningStangd = true), ruta.remove()) }, "Stäng");
+  if (!lager.fungerar) {
+    ruta.append(
+      h("strong", {}, "Dina framsteg sparas inte i den här webbläsaren."),
+      h("p", {}, "Kanske är privat surfning påslagen? Öppna sidan i ett vanligt fönster, så kommer sidan ihåg vad du har övat."),
+      h("div", { class: "knapprad" }, stang),
+    );
+  } else {
+    ruta.append(
+      h("strong", {}, "Öppna sidan i Safari (eller din vanliga webbläsare)"),
+      h(
+        "p",
+        {},
+        "Du har öppnat sidan inuti en annan app. Där kan det du övat försvinna. ",
+        arIos
+          ? "Tryck på ⋯ eller dela-knappen och välj Öppna i Safari – eller kopiera länken och klistra in den i Safari."
+          : "Tryck på ⋮ och välj Öppna i webbläsaren – eller kopiera länken och klistra in den i webbläsaren.",
+      ),
+      h("div", { class: "knapprad" }, kopiera, stang),
+    );
+  }
+  return ruta;
+}
+
 // ---------- Adressraden ----------
 
 const startParams = new URLSearchParams(location.search);
@@ -217,6 +266,7 @@ function visaStart() {
 
   visa(
     sidhuvud(),
+    sparvarning(),
     h("h1", {}, "Mina gloslistor"),
     listor.length === 0 &&
       h(
@@ -383,6 +433,7 @@ async function visaGrupp(id, { forval = [] } = {}) {
 
   visa(
     sidhuvud(h("button", { class: "knapp sekundar liten", onclick: visaStart }, "← Mina listor")),
+    sparvarning(),
     h("h1", {}, grupp.namn),
     h("p", { class: "meta" }, [grupp.skola, sprakNamn(grupp.sprak)].filter(Boolean).join(" · ")),
     !grupp.aktiv && h("p", { class: "tips" }, "Läraren har arkiverat gruppen, men du kan fortfarande öva på listorna."),
@@ -441,6 +492,7 @@ async function visaForbered(listIds) {
 
   visa(
     sidhuvud(h("button", { class: "knapp sekundar liten", onclick: visaStart }, "← Mina listor")),
+    sparvarning(),
     h("h1", {}, titel),
     h(
       "div",
@@ -491,7 +543,7 @@ window.addEventListener("beforeunload", (e) => {
 });
 
 function lamnaPass(dit) {
-  if (aktivtPass && !confirm("Vill du avsluta passet? Det du har övat nu sparas inte.")) return;
+  if (aktivtPass && !confirm("Vill du avsluta passet? Ord som du redan klarat i repetitionen är sparade. Resten övar du nästa gång.")) return;
   aktivtPass = null;
   dit();
 }
@@ -506,6 +558,7 @@ function startaPass({ glosor, nya, repetera, listIds }) {
     repLogg: {},
     harGenus: glosor.some((g) => g.genus),
     faser: [],
+    sparade: new Set(), // ord som redan schemalagts och sparats under passet
   };
   P.grupper = M.delaIGrupper(P.nya);
   if (P.nya.length) P.faser.push("intro", "matchning");
@@ -974,6 +1027,9 @@ function repetition(P) {
       l.fel += res.fel;
       l.ledtradar += res.ledtradar;
       R.svara(id, res.forstaRatt);
+      // Spara ordet direkt när det är klart. Avbryts passet (t.ex. när Safari laddar om
+      // en flik i bakgrunden) finns det eleven redan klarat kvar.
+      if (R.niva[id] >= 2) sparaOrd(P, id);
       nasta();
     });
     app.querySelector(".fraga")?.append(prickar);
@@ -983,29 +1039,41 @@ function repetition(P) {
 
 // ---------- Avslut ----------
 
+// Hur det gick för ett ord under hela passet (introduktion + repetition).
+function passResultat(P, id) {
+  const i = P.loggar[id] ?? { fel: 0, ledtradar: 0, forsok: 0 };
+  const r = P.repLogg[id] ?? { ratt: 0, fel: 0, ledtradar: 0 };
+  return {
+    ratt: (i.valkant ? 1 : 0) + r.ratt,
+    fel: i.fel + r.fel,
+    ledtradar: i.ledtradar + r.ledtradar,
+    tillNiva2: P.R?.klarEfter[id],
+    fragor: (P.R?.fragorPerOrd[id] ?? 0) + (i.forsok ?? 0),
+  };
+}
+
+// Schemalägger och sparar ett ord, högst en gång per pass.
+function sparaOrd(P, id) {
+  if (P.sparade.has(id)) return;
+  P.sparade.add(id);
+  lager.sparaOrdStat(id, M.schemalagg(lager.ordStat(id), passResultat(P, id), M.idag()));
+  if (P.sparade.size === 1) lager.markeraOvad(P.listIds);
+}
+
 function slut(P) {
   aktivtPass = null;
   const dag = M.idag();
   const ids = [...new Set([...P.nya, ...P.repetera])];
-  const nya = {};
   let totFel = 0;
   let totLed = 0;
   let totFragor = 0;
   for (const id of ids) {
-    const i = P.loggar[id] ?? { fel: 0, ledtradar: 0, forsok: 0 };
-    const r = P.repLogg[id] ?? { ratt: 0, fel: 0, ledtradar: 0 };
-    const pass = {
-      ratt: (i.valkant ? 1 : 0) + r.ratt,
-      fel: i.fel + r.fel,
-      ledtradar: i.ledtradar + r.ledtradar,
-      tillNiva2: P.R?.klarEfter[id],
-    };
-    totFel += pass.fel;
-    totLed += pass.ledtradar;
-    totFragor += (P.R?.fragorPerOrd[id] ?? 0) + i.forsok;
-    nya[id] = M.schemalagg(lager.ordStat(id), pass, dag);
+    const res = passResultat(P, id);
+    totFel += res.fel;
+    totLed += res.ledtradar;
+    totFragor += res.fragor;
+    sparaOrd(P, id);
   }
-  lager.sparaAllaOrd(nya);
   lager.markeraOvad(P.listIds);
 
   // Nästa repetitionsdatum för listorna som övades.
