@@ -54,9 +54,12 @@ function visa(...noder) {
   if (fokus) fokus.focus();
 }
 
+// Genus som ska visas för en glosa: bara genus som finns i glosans språk (inget alls på engelska).
+const visatGenus = (g) => api.tillatetGenus(sprakKod(g.sprak), g.genus);
+
 // Ordet på målspråket, i genusfärg.
 function malOrd(g, extraKlass = "") {
-  return h("span", { class: `mal genus-${g.genus || "x"} ${extraKlass}`.trim(), lang: sprakKod(g.sprak) || null }, g.mal);
+  return h("span", { class: `mal genus-${visatGenus(g) || "x"} ${extraKlass}`.trim(), lang: sprakKod(g.sprak) || null }, g.mal);
 }
 
 function datumFint(d) {
@@ -564,7 +567,7 @@ function startaPass({ glosor, nya, repetera, listIds }) {
     listIds,
     loggar: {},
     repLogg: {},
-    harGenus: glosor.some((g) => g.genus),
+    genus: new Set(glosor.map(visatGenus).filter(Boolean)), // genus som förekommer i passet
     faser: [],
     sparade: new Set(), // ord som redan schemalagts och sparats under passet
   };
@@ -776,19 +779,19 @@ function matchning(P, ids, { huvud, stor = false, rubrik }, klar) {
       raknare,
       bradet,
       meddelande,
-      P.harGenus && genusForklaring(),
+      genusForklaring(P.genus),
     ),
     stor && h("div", { class: "knapprad" }, h("button", { class: "knapp sekundar", onclick: klar }, "Hoppa över matchningen")),
   );
 }
 
-function genusForklaring() {
+// Förklaring av färgerna, bara för de genus som faktiskt förekommer bland orden.
+function genusForklaring(genus) {
+  if (!genus.size) return null;
   return h(
     "p",
     { class: "genusforklaring" },
-    h("span", { class: "genus-f" }, "■ femininum"),
-    h("span", { class: "genus-m" }, "■ maskulinum"),
-    h("span", { class: "genus-n" }, "■ neutrum"),
+    ["f", "m", "n"].filter((x) => genus.has(x)).map((x) => h("span", { class: `genus-${x}` }, `■ ${GENUS[x]}`)),
   );
 }
 
@@ -971,7 +974,7 @@ function oversikt(P) {
       h("p", { class: "meta" }, `Totalt: ${summa("forsok")} försök · ${summa("fel")} fel · ${summa("ledtradar")} ledtrådar`),
     ),
     h("div", { class: "plattor" }, plattor),
-    P.harGenus && genusForklaring(),
+    genusForklaring(P.genus),
     h("h2", {}, "Vill du göra en stor matchningsövning?"),
     h("p", {}, "Alla ord blandas. Det är frivilligt – du kan gå direkt till repetitionen."),
     h(

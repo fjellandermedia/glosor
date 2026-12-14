@@ -48,6 +48,15 @@ export function tolkaGenus(v) {
   return "";
 }
 
+// Vilka genus som finns i varje språk. Genus som språket saknar visas inte, även om läraren
+// råkat markera dem (t.ex. neutrum på franska). Okända språk visar alla genus.
+export const GENUS_PER_SPRAK = { en: "", fi: "", sv: "", es: "mf", fr: "mf", it: "mf", pt: "mf", de: "mfn", la: "mfn" };
+
+export function tillatetGenus(sprak, genus) {
+  const finns = GENUS_PER_SPRAK[String(sprak ?? "").trim().toLowerCase()];
+  return genus && (finns === undefined || finns.includes(genus)) ? genus : "";
+}
+
 // En glosa identifieras av sitt innehåll. Samma glosa i flera listor delar därför statistik,
 // och en rättad stavning räknas som en ny glosa.
 export const glosId = (sprak, mal, sv) => `${sprak}|${mal}|${sv}`;
@@ -71,7 +80,7 @@ export function tolkaGlosor(v, sprak) {
     const id = glosId(sprak, mal, sv);
     if (sedda.has(id)) continue;
     sedda.add(id);
-    ut.push({ id, mal, sv, genus: tolkaGenus(r?.g ?? r?.genus), sprak });
+    ut.push({ id, mal, sv, genus: tillatetGenus(sprak, tolkaGenus(r?.g ?? r?.genus)), sprak });
   }
   return ut;
 }
