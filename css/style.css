@@ -206,7 +206,7 @@ button {
 
 .lista-kort {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 14px;
 }
 
@@ -249,13 +249,6 @@ button {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-
-.valj {
-  width: 22px;
-  height: 22px;
-  accent-color: var(--accent);
-  flex: none;
 }
 
 .meny {
@@ -891,11 +884,6 @@ details.grupp > summary {
 }
 
 /* ---------- Gruppsidan ---------- */
-
-.valbar-text {
-  display: block;
-  cursor: pointer;
-}
 
 .ordlista {
   margin-top: 8px;

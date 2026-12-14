@@ -28,7 +28,7 @@ Bygg i den ordningen. Webbsidan fungerar redan nu i **demoläge** med exempelglo
   aktiva listor överst (nyaste först) och *Visa äldre och dolda listor* under. *Visa orden* fäller ut alla ord i en lista.
 - **Hitta din grupp** → välj skola → välj grupp. Det går inte att bläddra per lärare.
 - **Mina grupper**: grupper eleven har besökt, för snabb åtkomst.
-- **Mina gloslistor**: listor som eleven lagt till. Eleven kan bocka för flera och träna dem blandat.
+- **Mina gloslistor**: listor som eleven lagt till. Varje lista har en egen *Öva*-knapp.
   Under ⋯ kan en lista pausas, markeras som avslutad (arkiveras), tas bort eller öppnas i sin grupp.
 - Gamla länkar till en enskild lista (`?lista=17`) fungerar fortfarande.
 
@@ -67,7 +67,7 @@ Stegvisaren överst visar *Introduktion → Matchning → Repetition*. Vid senar
 
 ### Spaced repetition
 
-All statistik sparas i webbläsaren (`localStorage`, nyckeln `glosor.v1`), per glosa. Samma glosa i flera listor delar alltså statistik.
+All statistik sparas i webbläsaren (`localStorage`, nyckeln `glosor.v2`), per glosa. Samma glosa i flera listor delar alltså statistik.
 För varje ord sparas antal pass, rätt, fel, ledtrådar, senast tränad, nästa repetition, intervallsteg och hur många frågor ordet behövde för att nå nivå 2.
 
 Intervall: **1 → 3 → 7 → 14 → 30 → 60 dagar.** Ett pass utan fel och ledtrådar tar ordet ett steg upp.
