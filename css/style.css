@@ -58,6 +58,19 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
+/* Dubbeltryck ska inte zooma på iPhone/iPad (händer lätt när man trycker snabbt på Ledtråd).
+   Nypzoom fungerar fortfarande. */
+html,
+body,
+button,
+a,
+input,
+label,
+summary,
+select {
+  touch-action: manipulation;
+}
+
 .wrap {
   max-width: 760px;
   margin: 0 auto;
