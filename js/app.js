@@ -92,53 +92,62 @@ function sidhuvud(...hoger) {
   );
 }
 
-// ---------- Varning när framstegen kanske inte sparas ----------
+// ---------- Lägg till på hemskärmen ----------
 
 const ua = navigator.userAgent;
 const arIos = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const fristaende = navigator.standalone === true || window.matchMedia?.("(display-mode: standalone)").matches;
-// Inbyggd webbläsare i en annan app (Instagram, Facebook, Snapchat, TikTok, Google-appen, Teams m.fl.).
-// På iPhone/iPad saknar appars webbvyer ordet "Safari" i user agent, till skillnad från Safari, Chrome, Firefox och Edge.
-const iAnnanApp =
-  !fristaende &&
-  (/FBAN|FBAV|Instagram|Snapchat|musical_ly|BytedanceWebview|LinkedInApp|Line\/|MicroMessenger|GSA\/|Teams\//.test(ua) ||
-    (arIos && !/Safari\//.test(ua)));
-let varningStangd = false;
+const arMobil = arIos || /Android/.test(ua);
+const pahemskarmen = () => navigator.standalone === true || window.matchMedia?.("(display-mode: standalone)").matches;
 
-function sparvarning() {
-  if (varningStangd || (lager.fungerar && !iAnnanApp)) return null;
-  const ruta = h("div", { class: "kort varning", role: "status" });
-  const kopiera = h("button", { class: "knapp liten" }, "Kopiera länken");
-  kopiera.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(location.href);
-      kopiera.textContent = "Kopierad! Klistra in i Safari";
-    } catch {
-      prompt("Kopiera länken och klistra in den i Safari:", location.href);
-    }
-  };
-  const stang = h("button", { class: "knapp sekundar liten", onclick: () => ((varningStangd = true), ruta.remove()) }, "Stäng");
-  if (!lager.fungerar) {
-    ruta.append(
-      h("strong", {}, "Dina framsteg sparas inte i den här webbläsaren."),
-      h("p", {}, "Kanske är privat surfning påslagen? Öppna sidan i ett vanligt fönster, så kommer sidan ihåg vad du har övat."),
-      h("div", { class: "knapprad" }, stang),
-    );
-  } else {
-    ruta.append(
-      h("strong", {}, "Öppna sidan i Safari (eller din vanliga webbläsare)"),
-      h(
-        "p",
-        {},
-        "Du har öppnat sidan inuti en annan app. Där kan det du övat försvinna. ",
-        arIos
-          ? "Tryck på ⋯ eller dela-knappen och välj Öppna i Safari – eller kopiera länken och klistra in den i Safari."
-          : "Tryck på ⋮ och välj Öppna i webbläsaren – eller kopiera länken och klistra in den i webbläsaren.",
-      ),
-      h("div", { class: "knapprad" }, kopiera, stang),
-    );
-  }
-  return ruta;
+// Android/Chrome: webbläsaren erbjuder installation, som vi visar som en knapp.
+let installera = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installera = e;
+});
+window.addEventListener("appinstalled", () => (installera = null));
+
+// Utfällbar instruktion längst ner på startsidan (inte när sidan redan körs från hemskärmen).
+function hemskarmTips() {
+  if (pahemskarmen() || (!arMobil && !installera)) return null;
+  return h(
+    "details",
+    { class: "grupp hemskarm" },
+    h("summary", {}, "Lägg till på hemskärmen"),
+    h(
+      "div",
+      { class: "kort" },
+      h("p", {}, "Då öppnas glosträningen som en egen app, och dina framsteg sparas säkrare."),
+      installera
+        ? h(
+            "button",
+            {
+              class: "knapp",
+              onclick: async () => {
+                installera.prompt();
+                await installera.userChoice.catch(() => {});
+                installera = null;
+              },
+            },
+            "Installera appen",
+          )
+        : arIos
+          ? h(
+              "ol",
+              {},
+              h("li", {}, "Öppna sidan i Safari."),
+              h("li", {}, "Tryck på dela-knappen (fyrkanten med en pil uppåt)."),
+              h("li", {}, "Välj ", h("strong", {}, "Lägg till på hemskärmen"), " och tryck på Lägg till."),
+            )
+          : h("ol", {}, h("li", {}, "Tryck på ⋮ uppe till höger i webbläsaren."), h("li", {}, "Välj ", h("strong", {}, "Lägg till på startskärmen"), " eller ", h("strong", {}, "Installera app"), ".")),
+      arIos &&
+        h(
+          "p",
+          { class: "tips" },
+          "Appen på hemskärmen har sitt eget minne. Listor och framsteg från Safari följer inte med – lägg till din grupp igen i appen.",
+        ),
+    ),
+  );
 }
 
 // ---------- Adressraden ----------
@@ -266,7 +275,6 @@ function visaStart() {
 
   visa(
     sidhuvud(),
-    sparvarning(),
     h("h1", {}, "Mina gloslistor"),
     listor.length === 0 &&
       h(
@@ -299,6 +307,8 @@ function visaStart() {
     ),
     pausade.length > 0 && h("details", { class: "grupp" }, h("summary", {}, `Pausade listor (${pausade.length})`), pausade.map(kort)),
     arkiv.length > 0 && h("details", { class: "grupp" }, h("summary", {}, `Avslutade listor (${arkiv.length})`), arkiv.map(kort)),
+
+    hemskarmTips(),
   );
 }
 
@@ -433,7 +443,6 @@ async function visaGrupp(id, { forval = [] } = {}) {
 
   visa(
     sidhuvud(h("button", { class: "knapp sekundar liten", onclick: visaStart }, "← Mina listor")),
-    sparvarning(),
     h("h1", {}, grupp.namn),
     h("p", { class: "meta" }, [grupp.skola, sprakNamn(grupp.sprak)].filter(Boolean).join(" · ")),
     !grupp.aktiv && h("p", { class: "tips" }, "Läraren har arkiverat gruppen, men du kan fortfarande öva på listorna."),
@@ -492,7 +501,6 @@ async function visaForbered(listIds) {
 
   visa(
     sidhuvud(h("button", { class: "knapp sekundar liten", onclick: visaStart }, "← Mina listor")),
-    sparvarning(),
     h("h1", {}, titel),
     h(
       "div",

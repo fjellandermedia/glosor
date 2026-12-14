@@ -32,7 +32,12 @@ Bygg i den ordningen. Webbsidan fungerar redan nu i **demoläge** med exempelglo
   Under ⋯ kan en lista pausas, markeras som avslutad (arkiveras), tas bort eller öppnas i sin grupp.
 - Gamla länkar till en enskild lista (`?lista=17`) fungerar fortfarande.
 
+- **Lägg till på hemskärmen**: sidan kan installeras som en app (iPhone: *Dela → Lägg till på hemskärmen*, Android: *Installera app*).
+  Längst ner på startsidan finns en utfällbar instruktion. På iPhone gäller då inte Safaris regel att sidans data raderas efter 7 dagar utan besök.
+  Appen på hemskärmen har eget minne, så listor och framsteg från Safari följer inte med.
+
 Elevens statistik sparas per glosa (språk + målord + svenska). Samma glosa i flera listor delar alltså statistik.
+Varje glosa sparas så fort den är klar i repetitionen, så ett avbrutet pass behåller det eleven hunnit klara.
 
 ### Ett träningspass
 
@@ -82,6 +87,8 @@ Statistiken följer webbläsaren, inte eleven. Byter eleven dator börjar statis
 
 ```
 index.html            sidan
+manifest.webmanifest  gör att sidan kan läggas till på hemskärmen
+icons/                appikoner
 css/style.css         utseende (ljust och mörkt läge)
 js/config.js          API-adress (tom = demoläge)
 js/app.js             skärmar och övningsflöde

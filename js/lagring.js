@@ -3,18 +3,6 @@ const NYCKEL = "glosor.v2";
 
 let data = las();
 
-// Går det att spara i webbläsaren? (Nej i t.ex. vissa privata lägen.)
-export const fungerar = (() => {
-  try {
-    const k = "glosor.test";
-    localStorage.setItem(k, "1");
-    localStorage.removeItem(k);
-    return true;
-  } catch {
-    return false;
-  }
-})();
-
 // Be webbläsaren att inte rensa sidans data när utrymmet blir trångt.
 try {
   navigator.storage?.persist?.().catch(() => {});
