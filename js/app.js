@@ -881,10 +881,10 @@ function skrivFraga(P, id, { huvud, rubrik, extra }, klar) {
     if (lage === "fraga") {
       visaFacit(varde.trim());
       feedback.className = "feedback fel";
-      feedback.textContent = r.nastan ? "Nästan! Kolla accenter och stora/små bokstäver." : "Inte riktigt.";
+      feedback.textContent = r.nastan ? "Nästan! Kolla accenter och stora/små bokstäver." : "";
     } else {
       feedback.className = "feedback fel";
-      feedback.replaceChildren("Inte riktigt – du skrev ", h("span", { class: "skrivet", lang: kod || null }, varde.trim()), ". Skriv av ordet precis som det står.");
+      feedback.replaceChildren("Du skrev ", h("span", { class: "skrivet", lang: kod || null }, varde.trim()), " – skriv av ordet precis som det står.");
       input.select();
     }
     input.focus();

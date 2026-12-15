@@ -13,6 +13,10 @@
   --varning-ljus: #fdf3dc;
   --fel: #c62828;
   --fel-ljus: #fdeaea;
+  /* Felsvar i övningen: gulorange, så att det inte krockar med genusfärgerna */
+  --miss: #b45309;
+  --miss-ljus: #fff4e2;
+  --miss-kant: #f0a020;
   /* Genusfärger */
   --genus-f: #d32f2f;
   --genus-m: #1f5fd1;
@@ -38,6 +42,9 @@
     --varning-ljus: #3a2f16;
     --fel: #ff6b6b;
     --fel-ljus: #3b1c1e;
+    --miss: #ffb454;
+    --miss-ljus: #3a2a12;
+    --miss-kant: #e3953a;
     --genus-f: #ff6b6b;
     --genus-m: #7aa7ff;
     --genus-n: #5fd38a;
@@ -598,7 +605,7 @@ details.grupp > summary {
 
 .facit {
   text-align: center;
-  background: var(--fel-ljus);
+  background: var(--miss-ljus);
   border-radius: 12px;
   padding: 10px;
 }
@@ -611,10 +618,8 @@ details.grupp > summary {
 }
 
 .skrivet {
-  color: var(--fel);
+  color: var(--miss);
   font-weight: 600;
-  text-decoration: line-through;
-  text-decoration-thickness: 1px;
 }
 
 .vet-inte {
@@ -662,7 +667,7 @@ details.grupp > summary {
 }
 
 .feedback.fel {
-  color: var(--fel);
+  color: var(--miss);
   font-weight: 600;
 }
 
@@ -769,7 +774,7 @@ details.grupp > summary {
 
 .skaka {
   animation: skaka 0.4s;
-  border-color: var(--fel) !important;
+  border-color: var(--miss-kant) !important;
 }
 
 @keyframes skaka {
