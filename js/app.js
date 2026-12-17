@@ -951,26 +951,56 @@ function skrivFraga(P, id, { huvud, rubrik, extra }, klar) {
 
 // ---------- Översikt efter introduktionen ----------
 
-function oversikt(P) {
-  const ids = P.nya;
+// Färgade plattor för en sammanfattning. resultat(id) ger { fel, ledtradar } och info(id) en rad text.
+// Svåraste orden först: röda, sedan gula, sist gröna. Inom varje färg flest fel och ledtrådar först.
+function ordPlattor(P, ids, resultat, info) {
   const antal = { gron: 0, gul: 0, rod: 0 };
-  // Svåraste orden först: röda, sedan gula, sist gröna. Inom varje färg flest fel och ledtrådar först.
   const ordning = { rod: 0, gul: 1, gron: 2 };
   const problem = (l) => l.fel + l.ledtradar;
-  const rader = ids.map((id) => ({ id, l: logg(P, id) })).map((r) => ({ ...r, farg: M.platta(r.l) }));
+  const rader = ids.map((id) => ({ id, l: resultat(id) })).map((r) => ({ ...r, farg: M.platta(r.l) }));
   rader.sort((a, b) => ordning[a.farg] - ordning[b.farg] || problem(b.l) - problem(a.l) || b.l.fel - a.l.fel);
-  const plattor = rader.map(({ id, l, farg }) => {
+  const plattor = rader.map(({ id, farg }) => {
     const g = P.ord.get(id);
     antal[farg]++;
-    // Ingen genusfärg här: den skulle krocka med plattans färg, och översikten är ingen övning.
+    // Ingen genusfärg här: den skulle krocka med plattans färg, och sammanfattningen är ingen övning.
     return h(
       "div",
       { class: `platta ${farg}` },
       h("span", { class: "mal", lang: sprakKod(g.sprak) || null }, g.mal),
       h("span", { class: "sv" }, g.sv),
-      h("span", { class: "plattstat" }, `Försök ${l.forsok} · Fel ${l.fel} · Ledtrådar ${l.ledtradar}`),
+      h("span", { class: "plattstat" }, info(id)),
     );
   });
+  return { antal, plattor: h("div", { class: "plattor" }, plattor) };
+}
+
+// Antal ord per färg. texter: { rod: [ental, flertal], gul: [...], gron: [...] }
+function sammanfattning(antal, totalt, texter) {
+  return h(
+    "div",
+    { class: "kort" },
+    h(
+      "ul",
+      { class: "sammanfattning" },
+      ["rod", "gul", "gron"].map((f) =>
+        h("li", { class: `${f}-text` }, h("strong", {}, antal[f]), ` ${antal[f] === 1 ? texter[f][0] : texter[f][1]}`),
+      ),
+    ),
+    h("p", { class: "meta" }, totalt),
+  );
+}
+
+function oversikt(P) {
+  const ids = P.nya;
+  const { antal, plattor } = ordPlattor(
+    P,
+    ids,
+    (id) => logg(P, id),
+    (id) => {
+      const l = logg(P, id);
+      return `Försök ${l.forsok} · Fel ${l.fel} · Ledtrådar ${l.ledtradar}`;
+    },
+  );
   const summa = (k) => ids.reduce((s, id) => s + (P.loggar[id]?.[k] ?? 0), 0);
 
   visa(
@@ -998,19 +1028,12 @@ function oversikt(P) {
       ),
     ),
     h("h2", {}, "Så gick introduktionen"),
-    h(
-      "div",
-      { class: "kort" },
-      h(
-        "ul",
-        { class: "sammanfattning" },
-        h("li", { class: "gron-text" }, h("strong", {}, antal.gron), " ord kunde du direkt"),
-        h("li", { class: "gul-text" }, h("strong", {}, antal.gul), " ord var lite kluriga"),
-        h("li", { class: "rod-text" }, h("strong", {}, antal.rod), " ord var svåra"),
-      ),
-      h("p", { class: "meta" }, `Totalt: ${summa("forsok")} försök · ${summa("fel")} fel · ${summa("ledtradar")} ledtrådar`),
-    ),
-    h("div", { class: "plattor" }, plattor),
+    sammanfattning(antal, `Totalt: ${summa("forsok")} försök · ${summa("fel")} fel · ${summa("ledtradar")} ledtrådar`, {
+      rod: ["ord var svårt", "ord var svåra"],
+      gul: ["ord var lite klurigt", "ord var lite kluriga"],
+      gron: ["ord kunde du direkt", "ord kunde du direkt"],
+    }),
+    plattor,
   );
 }
 
@@ -1114,6 +1137,19 @@ function slut(P) {
     .map((s) => s.nasta)
     .sort()[0];
   const imorgon = M.plusDagar(dag, 1);
+  // Plattor för alla ord i passet (introduktion och repetition), svåraste först.
+  const { antal, plattor } = ordPlattor(
+    P,
+    ids,
+    (id) => passResultat(P, id),
+    (id) => {
+      const r = passResultat(P, id);
+      const nasta = lager.ordStat(id)?.nasta;
+      return [`Fel ${r.fel} · Ledtrådar ${r.ledtradar}`, nasta && `Nästa gång: ${nasta <= imorgon ? "i morgon" : datumFint(nasta)}`]
+        .filter(Boolean)
+        .join(" · ");
+    },
+  );
   const nastaText = !datum
     ? null
     : datum <= imorgon
@@ -1128,9 +1164,16 @@ function slut(P) {
       h("div", { class: "konfetti", "aria-hidden": "true" }, "🎉"),
       h("h1", {}, "Bra gjort! Nu har du övat klart för denna gång."),
       nastaText && h("p", { class: "nasta" }, nastaText),
-      h("p", { class: "meta" }, `${ids.length} ord · ${totFragor} svar · ${totFel} fel · ${totLed} ledtrådar`),
       h("div", { class: "knapprad" }, h("button", { class: "knapp", onclick: visaStart, "data-fokus": true }, "Till mina listor")),
     ),
+    ids.length > 0 && h("h2", {}, "Så gick passet"),
+    ids.length > 0 &&
+      sammanfattning(antal, `${ids.length} ord · ${totFragor} svar · ${totFel} fel · ${totLed} ledtrådar`, {
+        rod: ["ord var svårt – det kommer tillbaka snart", "ord var svåra – de kommer tillbaka snart"],
+        gul: ["ord var lite klurigt", "ord var lite kluriga"],
+        gron: ["ord satt direkt", "ord satt direkt"],
+      }),
+    ids.length > 0 && plattor,
   );
 }
 

@@ -47,10 +47,10 @@ Varje glosa sparas så fort den är klar i repetitionen, så ett avbrutet pass b
      Vid fel visas rätt svar (i genusfärg) och eleven skriver av det tills det blir rätt.
    - **Repetera:** ord som inte satt direkt skrivs en gång till.
    - Sista gruppen fylls ut till fem med ord som eleven redan gjort fel på.
-2. **Översikt:** varje ord på en grön, gul eller röd platta med försök, fel och ledtrådar.
+2. **Översikt:** nästa steg överst, sedan varje ord på en röd, gul eller grön platta med försök, fel och ledtrådar (svåraste först).
 3. **Stor matchning** (frivillig) med alla ord. Högst sex par syns samtidigt, nya fylls på när par klaras.
 4. **Repetition** med den adaptiva algoritmen tills alla ord är klara (*12 av 30 ord avklarade*).
-5. **Avslut:** "Bra gjort! Nu har du övat klart för denna gång." och *Kom tillbaka i morgon* eller *Nästa repetition: 7 december*.
+5. **Avslut:** "Bra gjort! Nu har du övat klart för denna gång." och *Kom tillbaka i morgon* eller *Nästa repetition: 7 december*. Under det en sammanfattning av hela passet med plattor för alla ord, svåraste först, och när varje ord kommer tillbaka.
 
 Stegvisaren överst visar *Introduktion → Matchning → Repetition*. Vid senare tillfällen repeteras bara ord som är dags att repetera, plus nya ord som läraren lagt till.
 
