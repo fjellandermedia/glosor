@@ -1043,7 +1043,7 @@ function oversikt(P) {
 function repetition(P) {
   const start = {};
   for (const id of P.nya) start[id] = M.startniva(P.loggar[id]);
-  for (const id of P.repetera) start[id] = 0;
+  for (const id of P.repetera) start[id] = M.repetitionsniva(lager.ordStat(id));
   const R = new M.Repetition(start);
   P.R = R;
 

@@ -394,13 +394,32 @@ export function schemalagg(stat, pass, dag = idag()) {
   else if (problem === 0) s.steg = Math.min(s.steg + 1, INTERVALL.length - 1);
   else if (problem <= 2) s.steg = Math.max(s.steg - 1, 0);
   else s.steg = 0;
+  s.forraProblem = problem; // styr startnivån nästa gång ordet repeteras
   s.senast = dag;
   s.nasta = plusDagar(dag, INTERVALL[s.steg]);
   return s;
 }
 
-// Startnivå i repetitionsdelen.
-// Ord som introducerats i passet: välkänt -> 1, annars 0. Ord som repeteras från tidigare pass: 0.
+// Startnivå i repetitionsdelen. Ordet är klart på nivå 2, så startnivån avgör hur många
+// gånger i rad ordet måste skrivas rätt: nivå 1 = en gång, 0 = två gånger, -1 = tre gånger.
+
+// Utifrån antal fel + ledtrådar, samma gränser som de färgade plattorna:
+// inga problem (grön) -> 1, 1–2 (gul) -> 0, fler (röd) -> -1.
+export function nivaFranProblem(problem) {
+  if (problem === 0) return 1;
+  if (problem <= 2) return 0;
+  return MIN_NIVA;
+}
+
+// Ord som introducerats i passet: skrivet rätt direkt -> 1, annars efter fel och ledtrådar.
 export function startniva(introLogg) {
-  return introLogg && introLogg.valkant ? 1 : 0;
+  if (!introLogg) return 0;
+  if (introLogg.valkant) return 1;
+  return Math.min(0, nivaFranProblem((introLogg.fel ?? 0) + (introLogg.ledtradar ?? 0)));
+}
+
+// Ord som repeteras från ett tidigare pass: efter hur det gick förra gången ordet övades.
+// Saknas uppgiften (äldre statistik) skrivs ordet två gånger.
+export function repetitionsniva(stat) {
+  return stat?.forraProblem == null ? 0 : nivaFranProblem(stat.forraProblem);
 }

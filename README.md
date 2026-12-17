@@ -59,7 +59,7 @@ Stegvisaren överst visar *Introduktion → Matchning → Repetition*. Vid senar
 | Regel | Implementation |
 | --- | --- |
 | Nivåer −1, 0, 1, 2 | `Repetition.niva`. Klar vid nivå 2 |
-| Startnivå | Nya ord: 1 om skrivet direkt utan fel, ledtråd eller extraförsök i introduktionen, annars 0. Ord som repeteras från tidigare dagar: 0 |
+| Startnivå | Avgör hur många gånger i rad ordet ska skrivas rätt: nivå 1 = en gång, 0 = två, −1 = tre. Nya ord: 1 om skrivet direkt utan fel, ledtråd eller extraförsök i introduktionen, 0 vid 1–2 fel/ledtrådar, −1 vid fler. Ord som repeteras från tidigare dagar: samma gränser utifrån fel och ledtrådar förra gången ordet övades (inga = 1, 1–2 = 0, fler = −1) |
 | Rätt svar | +1 |
 | Fel svar **eller ledtråd** | −1, aldrig under −1. Eleven får ändå beröm om ordet till slut blir rätt |
 | Felkö | Ord som når −1 läggs sist i felkön. Var tredje fråga tas från felkön. Felkö-ord som klaras får nivå 0 och går tillbaka till huvudlistan |

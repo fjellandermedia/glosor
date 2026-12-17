@@ -10,6 +10,8 @@ import {
   fordelaJamnt,
   Repetition,
   schemalagg,
+  startniva,
+  repetitionsniva,
   plusDagar,
   delaIGrupper,
   fyllGrupp,
@@ -169,4 +171,32 @@ test("spaced repetition: 1, 3, 7 dagar och kortare vid fel", () => {
   assert.equal(s.nasta, "2026-12-16", "många fel börjar om");
   assert.equal(s.pass, 5);
   assert.equal(plusDagar("2026-12-31", 1), "2027-01-01");
+});
+
+test("startnivå: svåra ord skrivs fler gånger än ord som satt direkt", () => {
+  assert.equal(startniva({ valkant: true, fel: 0, ledtradar: 0 }), 1); // en gång
+  assert.equal(startniva({ valkant: false, fel: 0, ledtradar: 0 }), 0); // extraförsök: två gånger
+  assert.equal(startniva({ valkant: false, fel: 1, ledtradar: 1 }), 0);
+  assert.equal(startniva({ valkant: false, fel: 2, ledtradar: 1 }), -1); // tre gånger
+  // Nästa repetition utgår från hur det gick förra gången.
+  assert.equal(repetitionsniva(undefined), 0);
+  assert.equal(repetitionsniva({ pass: 1 }), 0); // äldre statistik utan uppgiften
+  let s = schemalagg(undefined, { ratt: 1, fel: 0, ledtradar: 0 }, "2026-12-01");
+  assert.equal(repetitionsniva(s), 1);
+  s = schemalagg(s, { ratt: 1, fel: 1, ledtradar: 1 }, "2026-12-02");
+  assert.equal(repetitionsniva(s), 0);
+  s = schemalagg(s, { ratt: 1, fel: 3, ledtradar: 0 }, "2026-12-03");
+  assert.equal(repetitionsniva(s), -1);
+});
+
+test("repetition: ord på nivå -1 måste skrivas rätt tre gånger", () => {
+  const R = new Repetition({ a: -1, b: 1 }, seedad());
+  const fragor = [];
+  while (!R.klar && fragor.length < 20) {
+    const id = R.nasta();
+    fragor.push(id);
+    R.svara(id, true);
+  }
+  assert.equal(fragor.filter((x) => x === "a").length, 3);
+  assert.equal(fragor.filter((x) => x === "b").length, 1);
 });
