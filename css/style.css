@@ -723,6 +723,17 @@ details.grupp > summary {
   display: none;
 }
 
+.facit-tips {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--miss);
+  font-weight: 600;
+}
+
+.facit-tips[hidden] {
+  display: none;
+}
+
 .facit-etikett,
 .facit-uppmaning {
   display: block;

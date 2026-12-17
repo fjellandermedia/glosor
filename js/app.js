@@ -837,11 +837,20 @@ function skrivFraga(P, id, { huvud, rubrik, extra }, klar) {
   };
 
   // Rätt svar under rutan. Det eleven skrivit står kvar så att det går att rätta.
+  // Meddelandet om felet ("Nästan! …") ligger överst i rutan, ovanför rätt svar.
+  const facitTips = h("span", { class: "facit-tips", "aria-live": "polite" });
+  const sattTips = (text) => {
+    facitTips.textContent = text;
+    facitTips.hidden = !text;
+  };
+  sattTips("");
+
   function visaFacit() {
     lage = "skrivAv";
     uppdateraLedtrad();
     facit.hidden = false;
     facit.replaceChildren(
+      facitTips,
       h("span", { class: "facit-etikett" }, "Rätt svar:"),
       malOrd(g, "stor"),
       h("span", { class: "facit-uppmaning" }, "Skriv rätt svar i rutan."),
@@ -896,8 +905,9 @@ function skrivFraga(P, id, { huvud, rubrik, extra }, klar) {
     input.classList.add("skaka");
     // Svaret står kvar och markeras: skriv direkt för att börja om, eller tryck i ordet och rätta.
     if (lage === "fraga") visaFacit();
-    feedback.className = "feedback fel";
-    feedback.textContent = r.nastan ? "Nästan! Kolla accenter och stora/små bokstäver." : lage === "skrivAv" && res.fel > 1 ? "Inte riktigt än – jämför med rätt svar." : "";
+    feedback.className = "feedback";
+    feedback.textContent = "";
+    sattTips(r.nastan ? "Nästan! Kolla accenter och stora/små bokstäver." : res.fel > 1 ? "Inte riktigt än – jämför med rätt svar." : "");
     input.focus();
     input.select();
   }
