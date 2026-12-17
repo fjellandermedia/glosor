@@ -248,9 +248,51 @@ button {
   margin-top: 2px;
 }
 
-.dags {
+.etiketter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.etikett {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 650;
+  line-height: 1.6;
+}
+
+.etikett.repetera {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.etikett.nya {
+  background: var(--accent-ljus);
   color: var(--accent-mork);
-  font-weight: 600;
+}
+
+/* Liten flagga framför "ord att repetera" */
+.flagga {
+  position: relative;
+  width: 9px;
+  height: 12px;
+  border-left: 2px solid currentColor;
+}
+
+.flagga::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 8px;
+  height: 6px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
 .klar-idag {

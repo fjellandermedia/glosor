@@ -185,10 +185,14 @@ function listStatus(ids) {
 }
 
 function statusText(st) {
-  const delar = [];
-  if (st.nya) delar.push(`${st.nya} nya ord`);
-  if (st.dags) delar.push(`${st.dags} ord att repetera`);
-  if (delar.length) return h("span", { class: "dags" }, delar.join(" · "));
+  // Ord att repetera visas som en ifylld etikett så att den syns, nya ord som en ljusare.
+  if (st.nya || st.dags)
+    return h(
+      "span",
+      { class: "etiketter" },
+      st.dags > 0 && h("span", { class: "etikett repetera" }, h("span", { class: "flagga", "aria-hidden": "true" }), `${st.dags} ord att repetera`),
+      st.nya > 0 && h("span", { class: "etikett nya" }, `${st.nya} nya ord`),
+    );
   if (st.nasta) return h("span", { class: "klar-idag" }, `✓ Klar för idag – nästa repetition ${datumFint(st.nasta)}`);
   return h("span", {}, "Inga ord i listan");
 }
