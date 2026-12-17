@@ -9,7 +9,7 @@
 import config from "./config.js";
 import * as demo from "./demo.js";
 
-const params = new URLSearchParams(location.search);
+const params = new URLSearchParams(globalThis.location?.search ?? "");
 export const demolage = !config.apiUrl || params.has("demo");
 
 async function anropa(kropp) {
@@ -57,11 +57,12 @@ export function tillatetGenus(sprak, genus) {
   return genus && (finns === undefined || finns.includes(genus)) ? genus : "";
 }
 
-// En glosa identifieras av sitt innehåll. Samma glosa i flera listor delar därför statistik,
-// och en rättad stavning räknas som en ny glosa.
-export const glosId = (sprak, mal, sv) => `${sprak}|${mal}|${sv}`;
+// En glosa identifieras av listan och sitt innehåll. Glosorna kopieras in i varje lista,
+// så varje lista har egen statistik även om samma ord finns i en annan lista.
+// En rättad stavning räknas som en ny glosa.
+export const glosId = (listId, sprak, mal, sv) => `${listId}#${sprak}|${mal}|${sv}`;
 
-export function tolkaGlosor(v, sprak) {
+export function tolkaGlosor(v, sprak, listId = "") {
   let rader = v;
   if (typeof v === "string") {
     try {
@@ -77,7 +78,7 @@ export function tolkaGlosor(v, sprak) {
     const mal = String(r?.m ?? r?.mal ?? "").trim();
     const sv = String(r?.s ?? r?.sv ?? "").trim();
     if (!mal || !sv) continue;
-    const id = glosId(sprak, mal, sv);
+    const id = glosId(listId, sprak, mal, sv);
     if (sedda.has(id)) continue;
     sedda.add(id);
     ut.push({ id, mal, sv, genus: tillatetGenus(sprak, tolkaGenus(r?.g ?? r?.genus)), sprak });
@@ -94,7 +95,7 @@ function tolkaLista(l) {
     aktiv: sant(l.aktiv ?? true),
     sprak,
     gruppId: l.gruppId == null ? "" : String(l.gruppId),
-    glosor: tolkaGlosor(l.glosor, sprak),
+    glosor: tolkaGlosor(l.glosor, sprak, String(l.id)),
   };
 }
 

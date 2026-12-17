@@ -36,7 +36,7 @@ Bygg i den ordningen. Webbsidan fungerar redan nu i **demoläge** med exempelglo
   Längst ner på startsidan finns en utfällbar instruktion. På iPhone gäller då inte Safaris regel att sidans data raderas efter 7 dagar utan besök.
   Appen på hemskärmen har eget minne, så listor och framsteg från Safari följer inte med.
 
-Elevens statistik sparas per glosa (språk + målord + svenska). Samma glosa i flera listor delar alltså statistik.
+Elevens statistik sparas per lista och glosa (lista + språk + målord + svenska). Glosorna kopieras in i varje lista, så en ny lista börjar alltid med alla ord som nya, även om samma ord finns i en annan lista.
 Varje glosa sparas så fort den är klar i repetitionen, så ett avbrutet pass behåller det eleven hunnit klara.
 
 ### Ett träningspass
@@ -67,7 +67,7 @@ Stegvisaren överst visar *Introduktion → Matchning → Repetition*. Vid senar
 
 ### Spaced repetition
 
-All statistik sparas i webbläsaren (`localStorage`, nyckeln `glosor.v2`), per glosa. Samma glosa i flera listor delar alltså statistik.
+All statistik sparas i webbläsaren (`localStorage`, nyckeln `glosor.v2`, dataversion 3), per lista och glosa. Äldre data (version 2, statistik per glosa) flyttas automatiskt: framsteg följer med till en lista bara om ordet övats efter att listan lades till.
 För varje ord sparas antal pass, rätt, fel, ledtrådar, senast tränad, nästa repetition, intervallsteg och hur många frågor ordet behövde för att nå nivå 2.
 
 Intervall: **1 → 3 → 7 → 14 → 30 → 60 dagar.** Ett pass utan fel och ledtrådar tar ordet ett steg upp.

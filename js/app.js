@@ -169,6 +169,7 @@ function adress(q = {}) {
 
 const glosaIds = (l) => (l.glosor ?? []).map((g) => g.id);
 const antalOrd = (n) => `${n} ord`;
+const nyaOrd = (n) => `${n} ${n === 1 ? "nytt" : "nya"} ord`;
 
 function listStatus(ids) {
   const dag = M.idag();
@@ -191,7 +192,7 @@ function statusText(st) {
       "span",
       { class: "etiketter" },
       st.dags > 0 && h("span", { class: "etikett repetera" }, h("span", { class: "flagga", "aria-hidden": "true" }), `${st.dags} ord att repetera`),
-      st.nya > 0 && h("span", { class: "etikett nya" }, `${st.nya} nya ord`),
+      st.nya > 0 && h("span", { class: "etikett nya" }, nyaOrd(st.nya)),
     );
   if (st.nasta) return h("span", { class: "klar-idag" }, `✓ Klar för idag – nästa repetition ${datumFint(st.nasta)}`);
   return h("span", {}, "Inga ord i listan");
@@ -489,7 +490,7 @@ async function visaForbered(listIds) {
         : h(
             "ul",
             { class: "sammanfattning" },
-            h("li", {}, h("strong", {}, nya.length), " nya ord"),
+            h("li", {}, h("strong", {}, nya.length), ` ${nya.length === 1 ? "nytt" : "nya"} ord`),
             h("li", {}, h("strong", {}, dags.length), " ord att repetera idag"),
             vila.length > 0 && h("li", {}, h("strong", {}, vila.length), ` ord som vilar (nästa repetition ${datumFint(nasta)})`),
           ),

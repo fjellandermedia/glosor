@@ -1,6 +1,28 @@
 // All elevdata sparas lokalt i webbläsaren (localStorage).
 const NYCKEL = "glosor.v2";
 
+// Version 3: statistik per lista i stället för per glosa. Glosornas id får listans id först.
+// Framsteg flyttas med bara om ordet övats efter att listan lades till, alltså troligen
+// i just den listan. Ord som bara övats i en annan lista blir nya i den här.
+const VERSION = 3;
+
+export function migrera(d) {
+  if (d.version >= VERSION) return d;
+  const ord = {};
+  for (const [id, s] of Object.entries(d.ord)) if (id.includes("#")) ord[id] = s;
+  for (const l of Object.values(d.listor)) {
+    const tillagd = String(l.tillagd ?? "").slice(0, 10);
+    l.glosor = (l.glosor ?? []).map((g) => {
+      if (String(g.id).includes("#")) return g;
+      const nyttId = `${l.id}#${g.id}`;
+      const s = d.ord[g.id];
+      if (s && String(s.senast ?? "") >= tillagd) ord[nyttId] = { ...s };
+      return { ...g, id: nyttId };
+    });
+  }
+  return { ...d, ord, version: VERSION, migrerad: true };
+}
+
 let data = las();
 
 // Be webbläsaren att inte rensa sidans data när utrymmet blir trångt.
@@ -13,10 +35,16 @@ try {
 function las() {
   try {
     const d = JSON.parse(localStorage.getItem(NYCKEL) || "{}");
-    return { ord: d.ord ?? {}, listor: d.listor ?? {}, grupper: d.grupper ?? {} };
+    return migrera({ ord: d.ord ?? {}, listor: d.listor ?? {}, grupper: d.grupper ?? {}, version: d.version ?? 2 });
   } catch {
-    return { ord: {}, listor: {}, grupper: {} };
+    return { ord: {}, listor: {}, grupper: {}, version: VERSION };
   }
+}
+
+// Spara direkt om datan just flyttats till nytt format.
+if (data.migrerad) {
+  delete data.migrerad;
+  spara();
 }
 
 function spara() {
@@ -108,6 +136,6 @@ export function sparaAllaOrd(stats) {
 }
 
 export function rensaAllt() {
-  data = { ord: {}, listor: {}, grupper: {} };
+  data = { ord: {}, listor: {}, grupper: {}, version: VERSION };
   spara();
 }
