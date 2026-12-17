@@ -675,9 +675,10 @@ function matchning(P, ids, { huvud, stor = false, rubrik }, klar) {
         sida === "v" ? malOrd(g) : h("span", { lang: "sv" }, g.sv),
       );
     };
+    // Svenska till vänster och målspråket till höger: läs det svenska ordet och leta upp översättningen.
     bradet.replaceChildren(
-      h("div", { class: "kolumn" }, vanster.map((id, i) => knapp("v", id, i))),
       h("div", { class: "kolumn" }, hoger.map((id, i) => knapp("h", id, i))),
+      h("div", { class: "kolumn" }, vanster.map((id, i) => knapp("v", id, i))),
     );
   }
 
@@ -814,24 +815,23 @@ function skrivFraga(P, id, { huvud, rubrik, extra }, klar) {
     res.forsok++;
     res.fel++;
     res.forstaRatt = false;
-    visaFacit(null);
+    visaFacit();
     feedback.className = "feedback info";
     feedback.textContent = "Ingen fara – skriv av ordet så lär du dig det.";
     input.focus();
+    input.select();
   };
 
-  // Rätt svar ovanför rutan, och vad eleven själv skrev om det fanns något.
-  function visaFacit(skrivet) {
+  // Rätt svar under rutan. Det eleven skrivit står kvar så att det går att rätta.
+  function visaFacit() {
     lage = "skrivAv";
     uppdateraLedtrad();
     facit.hidden = false;
     facit.replaceChildren(
-      ...[skrivet && h("span", { class: "facit-skrivet" }, "Du skrev: ", h("span", { class: "skrivet", lang: kod || null }, skrivet))].filter(Boolean),
       h("span", { class: "facit-etikett" }, "Rätt svar:"),
       malOrd(g, "stor"),
-      h("span", { class: "facit-uppmaning" }, "Skriv ordet igen."),
+      h("span", { class: "facit-uppmaning" }, "Skriv rätt svar i rutan."),
     );
-    input.value = "";
   }
 
   const fortsatt = () => {
@@ -849,10 +849,12 @@ function skrivFraga(P, id, { huvud, rubrik, extra }, klar) {
 
   function visaRatt() {
     lage = "klar";
-    input.disabled = true;
-    input.classList.add("ratt");
+    // Svaret står kvar i rutan, fetstilt i genusfärg med en grön bock.
+    input.readOnly = true;
+    input.classList.remove("skaka");
+    input.classList.add("ratt", `genus-${visatGenus(g) || "x"}`);
     feedback.className = "feedback ratt";
-    feedback.replaceChildren(h("strong", {}, slumpa(BEROM)), " ", malOrd(g));
+    feedback.replaceChildren(h("strong", {}, slumpa(BEROM)));
     facit.hidden = true;
     uppdateraLedtrad();
     svaraKnapp.textContent = "Nästa →";
@@ -878,20 +880,16 @@ function skrivFraga(P, id, { huvud, rubrik, extra }, klar) {
     input.classList.remove("skaka");
     void input.offsetWidth;
     input.classList.add("skaka");
-    if (lage === "fraga") {
-      visaFacit(varde.trim());
-      feedback.className = "feedback fel";
-      feedback.textContent = r.nastan ? "Nästan! Kolla accenter och stora/små bokstäver." : "";
-    } else {
-      feedback.className = "feedback fel";
-      feedback.replaceChildren("Du skrev ", h("span", { class: "skrivet", lang: kod || null }, varde.trim()), " – skriv av ordet precis som det står.");
-      input.select();
-    }
+    // Svaret står kvar och markeras: skriv direkt för att börja om, eller tryck i ordet och rätta.
+    if (lage === "fraga") visaFacit();
+    feedback.className = "feedback fel";
+    feedback.textContent = r.nastan ? "Nästan! Kolla accenter och stora/små bokstäver." : lage === "skrivAv" && res.fel > 1 ? "Inte riktigt än – jämför med rätt svar." : "";
     input.focus();
+    input.select();
   }
 
   const infoga = (t) => {
-    if (input.disabled) return;
+    if (input.readOnly) return;
     const a = input.selectionStart ?? input.value.length;
     const b = input.selectionEnd ?? input.value.length;
     input.value = input.value.slice(0, a) + t + input.value.slice(b);
@@ -911,7 +909,7 @@ function skrivFraga(P, id, { huvud, rubrik, extra }, klar) {
       h(
         "form",
         { class: "svarform", onsubmit: svara },
-        input,
+        h("div", { class: "svar-ruta" }, input, h("span", { class: "bock", "aria-hidden": "true" })),
         tecken.length > 0 &&
           h(
             "div",
@@ -951,6 +949,28 @@ function oversikt(P) {
     passHuvud(P, "matchning"),
     h("h1", {}, "Introduktionen är klar!"),
     h(
+      "section",
+      { class: "kort nasta-steg" },
+      h("h2", {}, "Nästa steg: stor matchning"),
+      h("p", {}, "Alla ord blandas. Det är frivilligt – du kan också gå direkt till repetitionen."),
+      h(
+        "div",
+        { class: "knapprad" },
+        h(
+          "button",
+          {
+            class: "knapp",
+            "data-fokus": true,
+            onclick: () =>
+              matchning(P, ids, { huvud: () => passHuvud(P, "matchning"), stor: true, rubrik: "Stor matchning" }, () => repetition(P)),
+          },
+          "Matcha alla ord",
+        ),
+        h("button", { class: "knapp sekundar", onclick: () => repetition(P) }, "Hoppa till repetitionen"),
+      ),
+    ),
+    h("h2", {}, "Så gick introduktionen"),
+    h(
       "div",
       { class: "kort" },
       h(
@@ -964,23 +984,6 @@ function oversikt(P) {
     ),
     h("div", { class: "plattor" }, plattor),
     genusForklaring(P.genus),
-    h("h2", {}, "Vill du göra en stor matchningsövning?"),
-    h("p", {}, "Alla ord blandas. Det är frivilligt – du kan gå direkt till repetitionen."),
-    h(
-      "div",
-      { class: "knapprad" },
-      h(
-        "button",
-        {
-          class: "knapp",
-          "data-fokus": true,
-          onclick: () =>
-            matchning(P, ids, { huvud: () => passHuvud(P, "matchning"), stor: true, rubrik: "Stor matchning" }, () => repetition(P)),
-        },
-        "Ja, matcha alla ord",
-      ),
-      h("button", { class: "knapp sekundar", onclick: () => repetition(P) }, "Hoppa över"),
-    ),
   );
 }
 

@@ -4,11 +4,14 @@
   --text: #1c2333;
   --dampad: #5b6578;
   --linje: #dde2ec;
-  --accent: #2f5bd3;
-  --accent-text: #ffffff;
-  --accent-ljus: #e7edfc;
-  --ok: #17803d;
-  --ok-ljus: #e4f5e9;
+  /* Kommunens ljusblå och gröna. Mörkare nyanser används för text, så att den går att läsa. */
+  --accent: #2dafe6;
+  --accent-mork: #0a76a8;
+  --accent-text: #0b2a3c;
+  --accent-ljus: #e3f4fc;
+  --ok: #a3bd6a;
+  --ok-text: #55722a;
+  --ok-ljus: #eef4e1;
   --varning: #b7791f;
   --varning-ljus: #fdf3dc;
   --fel: #c62828;
@@ -33,11 +36,13 @@
     --text: #e8ecf3;
     --dampad: #9aa4b6;
     --linje: #2d3442;
-    --accent: #7b9cff;
-    --accent-text: #0d1220;
-    --accent-ljus: #233157;
-    --ok: #4cc47a;
-    --ok-ljus: #183324;
+    --accent: #2dafe6;
+    --accent-mork: #5cc3ee;
+    --accent-text: #0b1a24;
+    --accent-ljus: #12384a;
+    --ok: #a3bd6a;
+    --ok-text: #b9d17f;
+    --ok-ljus: #26301a;
     --varning: #e3b04b;
     --varning-ljus: #3a2f16;
     --fel: #ff6b6b;
@@ -117,7 +122,7 @@ button {
 .logga {
   font-weight: 800;
   font-size: 1.15rem;
-  color: var(--accent);
+  color: var(--accent-mork);
   text-decoration: none;
 }
 
@@ -169,7 +174,7 @@ button {
 
 .knapp.sekundar {
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-mork);
 }
 
 .knapp.liten {
@@ -244,12 +249,12 @@ button {
 }
 
 .dags {
-  color: var(--accent);
+  color: var(--accent-mork);
   font-weight: 600;
 }
 
 .klar-idag {
-  color: var(--ok);
+  color: var(--ok-text);
 }
 
 .lista-knappar {
@@ -419,7 +424,7 @@ details.grupp > summary {
 }
 
 .stegvisare li.gjord {
-  color: var(--ok);
+  color: var(--ok-text);
   border-color: var(--ok);
 }
 
@@ -465,7 +470,7 @@ details.grupp > summary {
 }
 
 .delsteg span.nu {
-  color: var(--accent);
+  color: var(--accent-mork);
   font-weight: 700;
 }
 
@@ -474,7 +479,7 @@ details.grupp > summary {
 }
 
 .delsteg span.gjord {
-  color: var(--ok);
+  color: var(--ok-text);
 }
 
 .delsteg span.gjord::before {
@@ -577,9 +582,53 @@ details.grupp > summary {
   outline: none;
 }
 
+/* Rätt svar: vit ruta, fet text i genusfärg och en grön bock. */
+.svar-ruta {
+  position: relative;
+}
+
 .svar.ratt {
   border-color: var(--ok);
-  background: var(--ok-ljus);
+  background: var(--kort);
+  font-weight: 700;
+  padding-right: 48px;
+  padding-left: 48px;
+  opacity: 1;
+}
+
+.svar.ratt.genus-x {
+  color: var(--text);
+}
+
+.svar.ratt.genus-f {
+  color: var(--genus-f);
+}
+
+.svar.ratt.genus-m {
+  color: var(--genus-m);
+}
+
+.svar.ratt.genus-n {
+  color: var(--genus-n);
+}
+
+.bock {
+  display: none;
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  width: 11px;
+  height: 22px;
+  margin-top: -14px;
+  border: solid var(--ok);
+  border-width: 0 5px 5px 0;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.svar.ratt + .bock {
+  display: block;
 }
 
 .tecken {
@@ -610,18 +659,6 @@ details.grupp > summary {
   padding: 10px;
 }
 
-.facit-skrivet {
-  display: block;
-  margin-bottom: 6px;
-  font-size: 0.95rem;
-  color: var(--dampad);
-}
-
-.skrivet {
-  color: var(--miss);
-  font-weight: 600;
-}
-
 .vet-inte {
   display: block;
   margin: 10px auto 0;
@@ -637,7 +674,7 @@ details.grupp > summary {
 }
 
 .vet-inte:hover {
-  color: var(--accent);
+  color: var(--accent-mork);
 }
 
 .vet-inte[hidden] {
@@ -663,7 +700,7 @@ details.grupp > summary {
 }
 
 .feedback.ratt {
-  color: var(--ok);
+  color: var(--ok-text);
 }
 
 .feedback.fel {
@@ -768,7 +805,7 @@ details.grupp > summary {
   min-height: 1.6em;
   text-align: center;
   margin-top: 10px;
-  color: var(--ok);
+  color: var(--ok-text);
   font-weight: 650;
 }
 
@@ -831,7 +868,7 @@ details.grupp > summary {
 }
 
 .gron-text strong {
-  color: var(--ok);
+  color: var(--ok-text);
 }
 
 .gul-text strong {
@@ -860,7 +897,7 @@ details.grupp > summary {
 .nasta {
   font-size: 1.15rem;
   font-weight: 650;
-  color: var(--accent);
+  color: var(--accent-mork);
 }
 
 @media (max-width: 520px) {
@@ -888,6 +925,21 @@ details.grupp > summary {
   }
 }
 
+/* ---------- Översikt efter introduktionen ---------- */
+
+.nasta-steg {
+  border: 2px solid var(--accent);
+  background: var(--accent-ljus);
+}
+
+.nasta-steg h2 {
+  margin-top: 0;
+}
+
+.nasta-steg .knapprad {
+  margin-bottom: 0;
+}
+
 /* ---------- Gruppsidan ---------- */
 
 .ordlista {
@@ -897,7 +949,7 @@ details.grupp > summary {
 
 .ordlista > summary {
   cursor: pointer;
-  color: var(--accent);
+  color: var(--accent-mork);
   font-weight: 600;
   width: fit-content;
 }
