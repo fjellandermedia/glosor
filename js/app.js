@@ -930,15 +930,19 @@ function skrivFraga(P, id, { huvud, rubrik, extra }, klar) {
 function oversikt(P) {
   const ids = P.nya;
   const antal = { gron: 0, gul: 0, rod: 0 };
-  const plattor = ids.map((id) => {
+  // Svåraste orden först: röda, sedan gula, sist gröna. Inom varje färg flest fel och ledtrådar först.
+  const ordning = { rod: 0, gul: 1, gron: 2 };
+  const problem = (l) => l.fel + l.ledtradar;
+  const rader = ids.map((id) => ({ id, l: logg(P, id) })).map((r) => ({ ...r, farg: M.platta(r.l) }));
+  rader.sort((a, b) => ordning[a.farg] - ordning[b.farg] || problem(b.l) - problem(a.l) || b.l.fel - a.l.fel);
+  const plattor = rader.map(({ id, l, farg }) => {
     const g = P.ord.get(id);
-    const l = logg(P, id);
-    const farg = M.platta(l);
     antal[farg]++;
+    // Ingen genusfärg här: den skulle krocka med plattans färg, och översikten är ingen övning.
     return h(
       "div",
       { class: `platta ${farg}` },
-      malOrd(g),
+      h("span", { class: "mal", lang: sprakKod(g.sprak) || null }, g.mal),
       h("span", { class: "sv" }, g.sv),
       h("span", { class: "plattstat" }, `Försök ${l.forsok} · Fel ${l.fel} · Ledtrådar ${l.ledtradar}`),
     );
@@ -983,7 +987,6 @@ function oversikt(P) {
       h("p", { class: "meta" }, `Totalt: ${summa("forsok")} försök · ${summa("fel")} fel · ${summa("ledtradar")} ledtrådar`),
     ),
     h("div", { class: "plattor" }, plattor),
-    genusForklaring(P.genus),
   );
 }
 
