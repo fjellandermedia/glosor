@@ -262,7 +262,17 @@ function visaStart() {
     );
   };
 
-  const aktiva = listor.filter((l) => l.status === "aktiv");
+  // Listor med nya ord först, sedan listor med ord att repetera, sist de som är klara för idag.
+  // Inom varje grupp behålls ordningen.
+  const prio = (l) => {
+    const st = listStatus(glosaIds(l));
+    return st.nya > 0 ? 0 : st.dags > 0 ? 1 : 2;
+  };
+  const aktiva = listor
+    .filter((l) => l.status === "aktiv")
+    .map((l, i) => ({ l, i, p: prio(l) }))
+    .sort((a, b) => a.p - b.p || a.i - b.i)
+    .map((x) => x.l);
   const pausade = listor.filter((l) => l.status === "pausad");
   const arkiv = listor.filter((l) => l.status === "arkiverad");
 

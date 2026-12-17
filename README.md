@@ -28,7 +28,7 @@ Bygg i den ordningen. Webbsidan fungerar redan nu i **demoläge** med exempelglo
   aktiva listor överst (nyaste först) och *Visa äldre och dolda listor* under. *Visa orden* fäller ut alla ord i en lista.
 - **Hitta din grupp** → välj skola → välj grupp. Det går inte att bläddra per lärare.
 - **Mina grupper**: grupper eleven har besökt, för snabb åtkomst.
-- **Mina gloslistor**: listor som eleven lagt till. Varje lista har en egen *Öva*-knapp.
+- **Mina gloslistor**: listor som eleven lagt till. Listor med nya ord visas först, sedan listor med ord att repetera och sist de som är klara för idag. Varje lista har en egen *Öva*-knapp.
   Under ⋯ kan en lista pausas, markeras som avslutad (arkiveras), tas bort eller öppnas i sin grupp.
 - Gamla länkar till en enskild lista (`?lista=17`) fungerar fortfarande.
 
